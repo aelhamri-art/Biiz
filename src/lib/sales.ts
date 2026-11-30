@@ -32,6 +32,33 @@ export const outcomeLabel = (o: string) => OUTCOMES.find((x) => x.id === o)?.lab
 export const isUsefulConversation = (o: string) => o === "repondu" || o === "r2" || o === "refus";
 
 export const PRIORITIES = ["P0", "P1", "P2", "P3"] as const;
+
+/** La revue de l'inventaire est indépendante de la priorité et du pipeline.
+ * Tous les établissements restent conservés dans le CRM jusqu'à décision explicite de l'équipe.
+ */
+export const REVIEW_STATUSES = [
+  { id: "a_prospecter", label: "À prospecter", hint: "Disponible dans la file d'appels si le téléphone est présent" },
+  { id: "a_verifier", label: "À vérifier", hint: "Données, activité ou compatibilité à confirmer manuellement" },
+  { id: "doublon_a_verifier", label: "Doublon possible", hint: "Fiches Google distinctes, numéro ou identité à vérifier" },
+  { id: "ferme_temporairement", label: "Fermeture temporaire", hint: "Signal Google à revérifier avant prospection" },
+  { id: "ferme_definitivement", label: "Fermeture signalée", hint: "Fermé définitivement selon la source, à confirmer avant décision" },
+  { id: "hors_zone", label: "Hors zone pilote", hint: "Conservé pour une autre campagne ou vérification" },
+  { id: "hors_cible", label: "Hors cible présumé", hint: "Conservé dans l'inventaire jusqu'à arbitrage" },
+] as const;
+export type ReviewStatus = (typeof REVIEW_STATUSES)[number]["id"];
+export const reviewStatusLabel = (s?: string | null) => REVIEW_STATUSES.find((x) => x.id === s)?.label ?? "À vérifier";
+export function isCallEligible(a: Pick<Account, "review_status" | "stage" | "phone">): boolean {
+  return a.review_status === "a_prospecter"
+    && a.stage !== "gagne" && a.stage !== "perdu"
+    && Boolean(a.phone?.trim());
+}
+export function leadMapsUrl(notes?: string | null): string | null {
+  const match = (notes ?? "").split(/\r?\n/).find((s) => s.startsWith("Source Maps — ") || s.startsWith("Fiche Maps — "));
+  if (!match) return null;
+  const url = match.slice(match.indexOf("—") + 1).trim();
+  return /^https:\/\/www\.google\.com\/maps\//.test(url) ? url : null;
+}
+
 export const EVIDENCE = [
   { id: "public", label: "Public", hint: "Trouvé en ligne, non vérifié" },
   { id: "humain", label: "Humain", hint: "Vu ou entendu par quelqu'un de l'équipe" },
