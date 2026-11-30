@@ -1012,6 +1012,7 @@ export type Database = {
           owner_id: string | null
           phone: string | null
           priority: string | null
+          review_status: string
           segment: string | null
           source: string | null
           stage: string
@@ -1033,6 +1034,7 @@ export type Database = {
           owner_id?: string | null
           phone?: string | null
           priority?: string | null
+          review_status?: string
           segment?: string | null
           source?: string | null
           stage?: string
@@ -1054,6 +1056,7 @@ export type Database = {
           owner_id?: string | null
           phone?: string | null
           priority?: string | null
+          review_status?: string
           segment?: string | null
           source?: string | null
           stage?: string
