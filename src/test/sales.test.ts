@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { COACH_GROUPS, QUICK_COACH, coachCardsForSegment, newSectorCoachSlug, sectorKey, quickCoachForSegment, segmentOpeningQuestion, isFloristSegment, coachGroupForSlug, dailyCallCounts, dailyPerformanceSeries, delta, findDuplicates, mergePlaybook, parseCsv, periodStats, PRICING, qualityBadges, ratioPercent, DEFAULT_PLAYBOOK } from "@/lib/sales";
+import { COACH_GROUPS, QUICK_COACH, coachCardsForSegment, newSectorCoachSlug, sectorKey, REVIEW_STATUSES, reviewStatusLabel, isCallEligible, leadMapsUrl, quickCoachForSegment, segmentOpeningQuestion, isFloristSegment, coachGroupForSlug, dailyCallCounts, dailyPerformanceSeries, delta, findDuplicates, mergePlaybook, parseCsv, periodStats, PRICING, qualityBadges, ratioPercent, DEFAULT_PLAYBOOK } from "@/lib/sales";
 
 describe("sales rules", () => {
   it("grille SHOP correspond aux arbitrages DG et évite le cumul de commissions", () => {
@@ -7,6 +7,24 @@ describe("sales rules", () => {
     expect(PRICING.delivered).toContain("1 € + 11 %");
     expect(PRICING.delivered).toContain("REMPLACEMENT");
     expect(PRICING.caution).toContain("HT/TTC");
+  });
+  it("sépare la conservation des 169 fiches de leur éligibilité à l'appel", () => {
+    const make = (review_status: string, phone: string | null, stage = "lead") => ({ review_status, phone, stage });
+    expect(REVIEW_STATUSES.map((x) => x.id)).toHaveLength(7);
+    expect(isCallEligible(make("a_prospecter", "0555667788"))).toBe(true);
+    expect(isCallEligible(make("a_prospecter", null))).toBe(false);
+    expect(isCallEligible(make("a_verifier", "0555667788"))).toBe(false);
+    expect(isCallEligible(make("ferme_definitivement", "0555667788"))).toBe(false);
+    expect(isCallEligible(make("hors_zone", "0555667788"))).toBe(false);
+    expect(isCallEligible(make("doublon_a_verifier", "0555667788"))).toBe(false);
+    expect(isCallEligible(make("a_prospecter", "0555667788", "perdu"))).toBe(false);
+    expect(reviewStatusLabel("ferme_temporairement")).toBe("Fermeture temporaire");
+  });
+  it("extrait le lien Google Maps d'une note sans faire confiance aux URLs inconnues", () => {
+    expect(leadMapsUrl("Source Maps — https://www.google.com/maps/place/test/123\nQuestion d'ouverture — Bonjour")).toBe("https://www.google.com/maps/place/test/123");
+    expect(leadMapsUrl("Fiche Maps — https://www.google.com/maps/search/?api=1")).toBe("https://www.google.com/maps/search/?api=1");
+    expect(leadMapsUrl("Source Maps — javascript:alert(1)")).toBeNull();
+    expect(leadMapsUrl(null)).toBeNull();
   });
   it("détecte un doublon par nom (accents/casse) ou téléphone", () => {
     const list = [{ id: "1", name: "Les Fleurs d’Été", phone: "+33 6 12 34 56 78" }];
