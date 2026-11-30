@@ -536,7 +536,7 @@ function DetailSheet({ id, onClose, wsId, s, refresh, onCall }: { id: string; on
           <div className="px-4 pb-6"><AccountForm initial={a} s={s} wsId={wsId} onDone={() => { setEdit(false); refresh(); }} /><Button variant="ghost" className="mt-2 w-full" onClick={() => setEdit(false)}>Annuler</Button></div>
         ) : (
           <div className="space-y-5 px-4 pb-8">
-            <div className="flex flex-wrap items-center gap-2"><StageChip stage={a.stage} />{a.priority && <span className="sales-prio">{a.priority}</span>}<span className="text-xs text-muted-foreground">Preuve : {EVIDENCE.find((e) => e.id === a.evidence)?.label}</span></div>
+            <div className="flex flex-wrap items-center gap-2"><StageChip stage={a.stage} />{a.priority && <span className="sales-prio">{a.priority}</span>}<span className="rounded border px-2 py-1 text-[11px] text-muted-foreground">{reviewStatusLabel(a.review_status)}</span><span className="text-xs text-muted-foreground">Preuve : {EVIDENCE.find((e) => e.id === a.evidence)?.label}</span></div>
             <div className="grid grid-cols-2 gap-2">
               {a.phone ? <a href={`tel:${a.phone}`}><Button variant="outline" className="h-11 w-full"><Phone />Appeler</Button></a> : <Button variant="outline" className="h-11" disabled><Phone />Pas de n°</Button>}
               <Button className="h-11" onClick={() => onCall(a.id)}><PhoneCall />Noter un appel</Button>
@@ -545,6 +545,8 @@ function DetailSheet({ id, onClose, wsId, s, refresh, onCall }: { id: string; on
               {[["Téléphone", a.phone], ["Ville", a.city], ["Segment", a.segment], ["Responsable", memberName(s, a.owner_id)], ["Source", a.source], ["Montant prospectif", a.amount != null ? `${a.amount} €` : null], ["Prochaine action", next ? `${next.label} · ${fmtDate(next.next_action_date)}` : null], ["Dernier contact", a.last_activity_at ? fmtTime(a.last_activity_at) : "Jamais"]].map(([k, v]) => v ? <div key={k}><dt className="text-xs text-muted-foreground">{k}</dt><dd className="truncate">{v}</dd></div> : null)}
             </dl>
             {a.website && <a className="flex items-center gap-2 text-sm underline underline-offset-4" href={a.website} target="_blank" rel="noopener noreferrer"><Globe className="size-4" />{a.website.replace(/^https?:\/\//, "")}</a>}
+            {leadMapsUrl(a.notes) && <a className="flex items-center gap-2 text-sm underline underline-offset-4" href={leadMapsUrl(a.notes)!} target="_blank" rel="noopener noreferrer"><MapPin className="size-4" />Voir l'emplacement Google Maps</a>}
+            {a.review_status !== "a_prospecter" && <p className="rounded-lg border px-3 py-2 text-xs text-muted-foreground">Cette fiche est conservée pour vérification. Pour la faire revenir dans la file d'appels, modifiez son statut de revue en « À prospecter ».</p>}
             {a.notes && <p className="whitespace-pre-wrap rounded-lg bg-secondary/60 p-3 text-sm">{a.notes}</p>}
             <section>
               <h3 className="sales-h2">Contacts</h3>
@@ -586,7 +588,7 @@ function Prospection({ s, wsId, focusId, setFocusId, refresh }: { s: S; wsId: st
     const rank = (a: Account) => (dueIds.has(a.id) ? 0 : !openIds.has(a.id) && !a.last_activity_at ? 1 : 2) * 10 + (a.priority ? Number(a.priority[1]) : 4);
     return accounts.filter((a) =>
       (sectorFilter === "all" || a.segment?.trim() === sectorFilter)
-      && a.stage !== "gagne" && a.stage !== "perdu"
+      && isCallEligible(a)
       && (dueIds.has(a.id) || !openIds.has(a.id))
     ).sort((x, y) => rank(x) - rank(y));
   }, [accounts, s.actions.data, today, sectorFilter]);
@@ -666,15 +668,17 @@ function Prospection({ s, wsId, focusId, setFocusId, refresh }: { s: S; wsId: st
         <div className="sales-call-objective mt-4 rounded-lg p-4">
           <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Objectif de l'appel</p>
           <p className="mt-1 text-sm">{STAGE_GOAL[acc.stage]}</p>
+          {acc.review_status !== "a_prospecter" && <p className="mt-2 text-xs font-medium text-muted-foreground">Revue : {reviewStatusLabel(acc.review_status)}. À confirmer avant prospection.</p>}
+          {leadMapsUrl(acc.notes) && <a href={leadMapsUrl(acc.notes)!} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1.5 text-xs underline"><MapPin className="size-3.5" />Voir l'emplacement</a>}
           {(() => {
             const lines = (acc.notes ?? "").split("\n");
             const extract = (prefix: string) => lines.find((line) => line.startsWith(prefix))?.slice(prefix.length).trim() || null;
-            const verified = extract("Fait vérifié — ");
+            const verified = extract("Fait vérifié — ") || extract("Fait extrait — ");
             const question = extract("Question d’ouverture — ") || extract("Question d'ouverture — ");
-            const opportunity = extract("Piste commerciale à confirmer — ");
+            const opportunity = extract("Piste commerciale à confirmer — ") || extract("Hypothèse à vérifier — ");
             return (
               <div className="mt-2 space-y-2">
-                {verified && <p className="text-xs"><strong>Fait public sourcé :</strong> {verified}</p>}
+                {verified && <p className="text-xs"><strong>Indice public extrait :</strong> {verified}</p>}
                 {guided && <p className="text-xs"><strong>Question à poser :</strong> « {question || segmentOpeningQuestion(acc.segment)} »</p>}
                 {opportunity && <p className="text-xs text-muted-foreground"><strong>Hypothèse à vérifier :</strong> {opportunity}</p>}
               </div>
