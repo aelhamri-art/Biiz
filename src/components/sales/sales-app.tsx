@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import {
-  ArrowRight, ArrowUpRight, BarChart3, BookOpen, CalendarClock, CheckCircle2, ChevronLeft, ChevronRight, Clock3, Columns3, Crosshair, Globe, LogOut, MessageCircleMore, Mic, Phone, PhoneCall, Plus, Search, Sparkles, Sun, Target, TrendingUp, Upload, Users, Pencil, Loader2, Check, Zap,
+  ArrowRight, ArrowUpRight, BarChart3, BookOpen, CalendarClock, CheckCircle2, ChevronLeft, ChevronRight, Clock3, Columns3, Crosshair, Globe, MapPin, LogOut, MessageCircleMore, Mic, Phone, PhoneCall, Plus, Search, Sparkles, Sun, Target, TrendingUp, Upload, Users, Pencil, Loader2, Check, Zap,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { BiizFooter } from "@/components/biiz-footer";
@@ -22,7 +22,7 @@ import { SalesMomentumVisual, WeekRhythm } from "./sales-visuals";
 import { PerformancePulse, SkillGauge } from "./performance-visuals";
 import villaAsset from "@/assets/sales-california-villa.webp.asset.json";
 import {
-  type Account, type CoachCard, COACH_GROUPS, coachCardsForSegment, newSectorCoachSlug, quickCoachForSegment, segmentOpeningQuestion, coachGroupForSlug, EVIDENCE, OUTCOMES, type OutcomeId, PRICING, PRIORITIES, STAGES, STAGE_GOAL,
+  type Account, type CoachCard, COACH_GROUPS, coachCardsForSegment, newSectorCoachSlug, quickCoachForSegment, segmentOpeningQuestion, coachGroupForSlug, EVIDENCE, OUTCOMES, type OutcomeId, PRICING, PRIORITIES, REVIEW_STATUSES, reviewStatusLabel, isCallEligible, leadMapsUrl, STAGES, STAGE_GOAL,
   addDays, delta, findDuplicates, isoDate, mergePlaybook, outcomeLabel, parseCsv, periodStats, qualityBadges, ratioPercent, stageLabel, startOfDay, startOfWeek,
 } from "@/lib/sales";
 
@@ -344,6 +344,7 @@ function Prospects({ s, wsId, onAdd, onOpen, refresh }: { s: S; wsId: string; on
   const [stage, setStage] = useState("all");
   const [prio, setPrio] = useState("all");
   const [sector, setSector] = useState("all");
+  const [review, setReview] = useState("all");
   const fileRef = useRef<HTMLInputElement>(null);
   const [importing, setImporting] = useState(false);
   const accounts = s.accounts.data ?? [];
@@ -354,7 +355,12 @@ function Prospects({ s, wsId, onAdd, onOpen, refresh }: { s: S; wsId: string; on
     if (stage !== "all" && a.stage !== stage) return false;
     if (prio !== "all" && a.priority !== prio) return false;
     if (sector !== "all" && a.segment?.trim() !== sector) return false;
+    if (review !== "all" && a.review_status !== review) return false;
     return true;
+  }).sort((a, b) => {
+    const reviewRank = (x: Account) => x.review_status === "a_prospecter" ? 0 : 1;
+    const prioRank = (x: Account) => x.priority ? Number(x.priority.slice(1)) : 5;
+    return reviewRank(a) - reviewRank(b) || prioRank(a) - prioRank(b) || a.name.localeCompare(b.name, "fr");
   });
 
   async function importCsv(f: File) {
@@ -386,6 +392,8 @@ function Prospects({ s, wsId, onAdd, onOpen, refresh }: { s: S; wsId: string; on
           <SelectContent><SelectItem value="all">Priorités</SelectItem>{PRIORITIES.map((p) => <SelectItem key={p} value={p}>{p}</SelectItem>)}</SelectContent></Select>
         <Select value={sector} onValueChange={setSector}><SelectTrigger className="h-9 w-40" aria-label="Secteur marchand"><SelectValue /></SelectTrigger>
           <SelectContent><SelectItem value="all">Tous secteurs</SelectItem>{segments.map((value) => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent></Select>
+        <Select value={review} onValueChange={setReview}><SelectTrigger className="h-9 w-44" aria-label="Statut de revue"><SelectValue /></SelectTrigger>
+          <SelectContent><SelectItem value="all">Toutes les fiches</SelectItem>{REVIEW_STATUSES.map((x) => <SelectItem key={x.id} value={x.id}>{x.label}</SelectItem>)}</SelectContent></Select>
         <input ref={fileRef} type="file" accept=".csv,text/csv" hidden onChange={(e) => e.target.files?.[0] && importCsv(e.target.files[0])} />
         <Button variant="outline" size="sm" className="ml-auto h-9" disabled={importing} onClick={() => fileRef.current?.click()} title="Colonnes : nom, téléphone, ville, site, segment, priorité, source">{importing ? <Loader2 className="animate-spin" /> : <Upload />}Import CSV</Button>
       </div>
@@ -400,8 +408,11 @@ function Prospects({ s, wsId, onAdd, onOpen, refresh }: { s: S; wsId: string; on
                 <span className="sales-account-avatar">{accountInitials(a.name)}</span>
                 <span className="min-w-0"><span className="flex items-center gap-2 truncate font-medium">{a.priority && <span className="sales-prio">{a.priority}</span>}{a.name}</span><span className="mt-0.5 block truncate text-xs text-muted-foreground">{[a.city, a.segment, memberName(s, a.owner_id), a.last_activity_at ? `vu ${fmtDate(a.last_activity_at)}` : "jamais contacté"].filter(Boolean).join(" · ")}</span></span>
               </button>
-              <StageChip stage={a.stage} />
-              {a.phone && <a href={`tel:${a.phone}`} aria-label={`Appeler ${a.name}`}><Button size="icon" variant="ghost"><Phone /></Button></a>}
+              <div className="flex shrink-0 flex-col items-end gap-1">
+                {a.review_status !== "a_prospecter" && <span className="rounded border px-1.5 py-0.5 text-[10px] text-muted-foreground">{reviewStatusLabel(a.review_status)}</span>}
+                <StageChip stage={a.stage} />
+              </div>
+              {isCallEligible(a) && <a href={`tel:${a.phone}`} aria-label={`Appeler ${a.name}`}><Button size="icon" variant="ghost"><Phone /></Button></a>}
             </li>
           ))}
         </ul>
@@ -410,8 +421,8 @@ function Prospects({ s, wsId, onAdd, onOpen, refresh }: { s: S; wsId: string; on
   );
 }
 
-type Form = { name: string; phone: string; website: string; city: string; segment: string; priority: string; owner_id: string; source: string; evidence: string; amount: string; notes: string };
-const toForm = (a?: Account | null): Form => ({ name: a?.name ?? "", phone: a?.phone ?? "", website: a?.website ?? "", city: a?.city ?? "", segment: a?.segment ?? "", priority: a?.priority ?? "none", owner_id: a?.owner_id ?? "me", source: a?.source ?? "", evidence: a?.evidence ?? "public", amount: a?.amount != null ? String(a.amount) : "", notes: a?.notes ?? "" });
+type Form = { name: string; phone: string; website: string; city: string; segment: string; priority: string; review_status: string; owner_id: string; source: string; evidence: string; amount: string; notes: string };
+const toForm = (a?: Account | null): Form => ({ name: a?.name ?? "", phone: a?.phone ?? "", website: a?.website ?? "", city: a?.city ?? "", segment: a?.segment ?? "", priority: a?.priority ?? "none", review_status: a?.review_status ?? "a_prospecter", owner_id: a?.owner_id ?? "me", source: a?.source ?? "", evidence: a?.evidence ?? "public", amount: a?.amount != null ? String(a.amount) : "", notes: a?.notes ?? "" });
 
 function AccountForm({ initial, s, wsId, onDone }: { initial?: Account | null; s: S; wsId: string; onDone: () => void }) {
   const [f, setF] = useState<Form>(toForm(initial));
@@ -430,7 +441,7 @@ function AccountForm({ initial, s, wsId, onDone }: { initial?: Account | null; s
     setBusy(true);
     const row = {
       name: name.slice(0, 160), phone: f.phone.trim() || null, website: f.website.trim() || null, city: f.city.trim() || null, segment: f.segment.trim() || null,
-      priority: f.priority === "none" ? null : f.priority, owner_id: f.owner_id === "none" ? null : f.owner_id === "me" ? s.me.data! : f.owner_id,
+      priority: f.priority === "none" ? null : f.priority, review_status: f.review_status, owner_id: f.owner_id === "none" ? null : f.owner_id === "me" ? s.me.data! : f.owner_id,
       source: f.source.trim() || null, evidence: f.evidence, amount, notes: f.notes.trim() || null,
     };
     const { error } = initial
@@ -452,16 +463,23 @@ function AccountForm({ initial, s, wsId, onDone }: { initial?: Account | null; s
       </div>
       <Field label="Site web"><Input type="url" placeholder="https://" value={f.website} onChange={set("website")} maxLength={300} /></Field>
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Segment"><Input placeholder="Burger, pizzeria…" value={f.segment} onChange={set("segment")} maxLength={60} /></Field>
+        <Field label="Segment"><Input placeholder="Fleuriste, librairie, animalerie…" value={f.segment} onChange={set("segment")} maxLength={60} /></Field>
         <Field label="Priorité"><Select value={f.priority} onValueChange={(v) => setF({ ...f, priority: v })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="none">Non renseignée</SelectItem>{PRIORITIES.map((p) => <SelectItem key={p} value={p}>{p}</SelectItem>)}</SelectContent></Select></Field>
       </div>
+      <Field label="Statut de revue — indépendant de l'étape commerciale">
+        <Select value={f.review_status} onValueChange={(v) => setF({ ...f, review_status: v })}>
+          <SelectTrigger className="h-11" aria-label="Statut de revue du prospect"><SelectValue /></SelectTrigger>
+          <SelectContent>{REVIEW_STATUSES.map((x) => <SelectItem key={x.id} value={x.id}>{x.label}</SelectItem>)}</SelectContent>
+        </Select>
+        <p className="text-xs text-muted-foreground">Les fiches restent dans BIIZ. Seul « À prospecter » active la file d'appels ; les autres statuts demandent un examen.</p>
+      </Field>
       <div className="grid grid-cols-2 gap-3">
         <Field label="Responsable"><Select value={f.owner_id} onValueChange={(v) => setF({ ...f, owner_id: v })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="me">Moi</SelectItem><SelectItem value="none">Personne</SelectItem>{(s.members.data ?? []).filter((m) => m.user_id !== s.me.data).map((m) => <SelectItem key={m.user_id} value={m.user_id}>{m.email}</SelectItem>)}</SelectContent></Select></Field>
         <Field label="Source"><Input placeholder="Terrain, Google Maps…" value={f.source} onChange={set("source")} maxLength={80} /></Field>
       </div>
       <Field label="Niveau de preuve"><div className="grid grid-cols-3 gap-1.5">{EVIDENCE.map((e) => <button type="button" key={e.id} title={e.hint} onClick={() => setF({ ...f, evidence: e.id })} className="sales-seg" aria-pressed={f.evidence === e.id}>{e.label}</button>)}</div></Field>
       {initial && <Field label="Montant prospectif (€, facultatif)"><Input inputMode="decimal" value={f.amount} onChange={set("amount")} /></Field>}
-      <Field label="Notes"><Textarea rows={2} value={f.notes} onChange={set("notes")} maxLength={1000} /></Field>
+      <Field label="Notes et sources"><Textarea rows={7} value={f.notes} onChange={set("notes")} maxLength={10000} /></Field>
       <Button type="submit" className="h-12 w-full" disabled={busy}>{busy && <Loader2 className="animate-spin" />}Enregistrer</Button>
     </form>
   );
