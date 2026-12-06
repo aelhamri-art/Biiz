@@ -263,6 +263,16 @@ revoke all on public.os_plan_changes from public,anon,authenticated;
 grant select on public.os_plan_changes to authenticated;
 create policy os_plan_change_read on public.os_plan_changes for select to authenticated using(os_private.is_owner(org_id));
 
+alter table public.os_tasks
+ add column effort_minutes integer not null default 60 check(effort_minutes between 1 and 1440),
+ add column checked_steps integer[] not null default '{}'::integer[],
+ add column depends_on uuid,
+ add constraint os_tasks_org_id_unique unique(org_id,id),
+ add constraint os_tasks_dep_same_org foreign key(org_id,depends_on) references public.os_tasks(org_id,id),
+ add constraint os_tasks_no_self_dependency check(depends_on is distinct from id);
+grant insert(effort_minutes,depends_on) on public.os_tasks to authenticated;
+grant update(checked_steps) on public.os_tasks to authenticated;
+
 -- Task metadata edits are allowed only through the owner-checked RPC, never a direct grant.
 create or replace function os_private.enforce_task() returns trigger language plpgsql security definer set search_path = '' as $$
 declare manager boolean;
@@ -276,6 +286,8 @@ begin
    if not manager and old.assignee_id<>auth.uid() then raise exception 'forbidden'; end if;
    if new.status=old.status and manager and current_setting('os.plan_edit',true)='yes' and new.status in ('todo','doing','blocked') and new.evidence=old.evidence and new.blocker=old.blocker then
      if new.assignee_id<>auth.uid() and not exists(select 1 from public.os_members where org_id=new.org_id and user_id=new.assignee_id) then raise exception 'assignee is not a member'; end if;
+   elsif new.status=old.status and new.status in ('todo','doing','blocked') and new.checked_steps is distinct from old.checked_steps and new.evidence=old.evidence and new.blocker=old.blocker then
+     null;
    elsif not (
      (old.status='todo' and new.status='doing') or
      (old.status='blocked' and new.status='doing') or
@@ -371,3 +383,27 @@ begin
 end $$;
 revoke all on function public.os_import_plan(jsonb) from public,anon,authenticated;
 grant execute on function public.os_import_plan(jsonb) to authenticated;
+
+-- A procedure is executed step by step; required steps cannot be bypassed at submission.
+create function os_private.check_execution() returns trigger language plpgsql security definer set search_path = '' as $$
+declare n integer := 0;
+begin
+ if new.depends_on is not null and new.status in ('doing','submitted','done') and not exists(select 1 from public.os_tasks where org_id=new.org_id and id=new.depends_on and status='done') then raise exception 'dependency not validated'; end if;
+ if new.sop_id is not null then
+   select count(*) into n from public.os_sops s cross join lateral regexp_split_to_table(s.steps, E'\\n') as step(line) where s.org_id=new.org_id and s.id=new.sop_id and length(btrim(step.line))>0;
+ end if;
+ if exists(select 1 from unnest(new.checked_steps) x where x is null or x<1 or x>n) or cardinality(new.checked_steps)<>(select count(distinct x) from unnest(new.checked_steps) x) then raise exception 'invalid SOP step'; end if;
+ if new.status in ('submitted','done') and cardinality(new.checked_steps)<>n then raise exception 'SOP steps incomplete'; end if;
+ return new;
+end $$;
+create trigger zz_os_check_execution before insert or update on public.os_tasks for each row execute function os_private.check_execution();
+revoke all on function os_private.check_execution() from public,anon,authenticated;
+
+-- Expose only readiness of visible tasks, never the details of other people's dependencies.
+create function public.os_dependency_readiness(_org uuid) returns table(task_id uuid,ready boolean) language sql stable security definer set search_path = '' as $$
+ select t.id,t.depends_on is null or exists(select 1 from public.os_tasks d where d.org_id=t.org_id and d.id=t.depends_on and d.status='done')
+ from public.os_tasks t
+ where auth.uid() is not null and t.org_id=_org and os_private.is_member(_org) and (os_private.is_owner(_org) or t.assignee_id=auth.uid())
+$$;
+revoke all on function public.os_dependency_readiness(uuid) from public,anon,authenticated;
+grant execute on function public.os_dependency_readiness(uuid) to authenticated;
