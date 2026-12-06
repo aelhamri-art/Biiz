@@ -1012,19 +1012,6 @@ export type Database = {
           },
         ]
       }
-      os_apply_probe: {
-        Row: {
-          id: string
-        }
-        ComputedFields: never
-        Insert: {
-          id?: string
-        }
-        Update: {
-          id?: string
-        }
-        Relationships: []
-      }
       os_audit: {
         Row: {
           actor_id: string
