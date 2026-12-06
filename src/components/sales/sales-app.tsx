@@ -792,7 +792,7 @@ function Coach({ s, wsId, focusId, refresh }: { s: S; wsId: string; focusId: str
         <Button variant="outline" className="h-11 flex-1" disabled={i === cards.length - 1} onClick={() => setI((value) => value === null ? null : value + 1)}>Suivant<ChevronRight /></Button>
       </div>
       {segment.trim() && !card.slug.startsWith("sector--") && (
-        <Button variant="outline" className="w-full" onClick={() => setEdit({ ...card, id: undefined, slug: newSectorCoachSlug(segment, crypto.randomUUID().slice(0, 8)), title: `${segment} · ${card.title}`, position: allCards.length + 10 })}>
+        <Button variant="outline" className="w-full" onClick={() => { const { id: _newVariant, ...base } = card; setEdit({ ...base, slug: newSectorCoachSlug(segment, crypto.randomUUID().slice(0, 8)), title: `${segment} · ${card.title}`, position: allCards.length + 10 }); }}>
           <Plus />Créer une variante pour « {segment} »
         </Button>
       )}

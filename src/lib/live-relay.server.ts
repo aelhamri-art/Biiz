@@ -199,7 +199,7 @@ function salesTools(ctx: SalesContext, signal: AbortSignal) {
           ctx.db.from("sales_next_actions").select("account_id,label,next_action_date").in("account_id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]).is("done_at", null),
         ]);
         return { prospects: (data ?? []).map((a) => {
-          const noteLines = (a.notes ?? "").split(/\r?\n/);
+          const noteLines = String(a.notes ?? "").split(/\r?\n/);
           const extract = (...prefixes: string[]) => {
             const found = noteLines.find((line) => prefixes.some((prefix) => line.startsWith(prefix)));
             return found ? found.slice(found.indexOf("—") + 1).trim() : null;
