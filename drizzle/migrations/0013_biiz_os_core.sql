@@ -313,3 +313,61 @@ begin
 end $$;
 revoke all on function public.os_replan_goal(uuid,uuid,text,text,date,text) from public,anon,authenticated;
 grant execute on function public.os_replan_goal(uuid,uuid,text,text,date,text) to authenticated;
+-- Private, transactional onboarding. An import creates one new organisation; never overwrites an existing one.
+create table public.os_imports (
+ user_id uuid not null references auth.users(id),
+ import_key text not null check(length(btrim(import_key)) between 1 and 120),
+ org_id uuid not null references public.os_orgs(id),
+ created_at timestamptz not null default now(), primary key(user_id,import_key)
+);
+alter table public.os_imports enable row level security;
+revoke all on public.os_imports from public,anon,authenticated;
+grant select on public.os_imports to authenticated;
+create policy os_import_read on public.os_imports for select to authenticated using(user_id=auth.uid() and os_private.is_owner(org_id));
+
+create function public.os_import_plan(_plan jsonb) returns uuid language plpgsql security definer set search_path = '' as $$
+declare
+ o uuid; obj jsonb; k text; v uuid; goals jsonb := '{}'::jsonb; projects jsonb := '{}'::jsonb; sops jsonb := '{}'::jsonb;
+begin
+ if auth.uid() is null then raise exception 'authentication required'; end if;
+ if jsonb_typeof(_plan) is distinct from 'object' or _plan->>'format' is distinct from '1' or length(_plan::text)>250000 then raise exception 'invalid plan'; end if;
+ k := btrim(coalesce(_plan->>'import_key',''));
+ if length(k) not between 1 and 120 then raise exception 'invalid import key'; end if;
+ perform pg_advisory_xact_lock(hashtextextended(auth.uid()::text||':'||k,0));
+ select org_id into o from public.os_imports where user_id=auth.uid() and import_key=k;
+ if found then return o; end if;
+ if jsonb_array_length(coalesce(_plan->'goals','[]'::jsonb))>100 or jsonb_array_length(coalesce(_plan->'projects','[]'::jsonb))>200 or jsonb_array_length(coalesce(_plan->'sops','[]'::jsonb))>100 or jsonb_array_length(coalesce(_plan->'tasks','[]'::jsonb))>500 or jsonb_array_length(coalesce(_plan->'receivables','[]'::jsonb))>200 or jsonb_array_length(coalesce(_plan->'decisions','[]'::jsonb))>200 then raise exception 'plan too large'; end if;
+ insert into public.os_orgs(name,owner_id) values (_plan->>'organisation',auth.uid()) returning id into o;
+ for obj in select value from jsonb_array_elements(coalesce(_plan->'goals','[]'::jsonb)) loop
+  if coalesce(obj->>'key','')='' or goals ? (obj->>'key') then raise exception 'invalid goal key'; end if;
+  insert into public.os_goals(org_id,title,metric,due_on) values(o,obj->>'title',obj->>'metric',nullif(obj->>'due_on','')::date) returning id into v;
+  goals:=goals||jsonb_build_object(obj->>'key',v);
+ end loop;
+ for obj in select value from jsonb_array_elements(coalesce(_plan->'projects','[]'::jsonb)) loop
+  if coalesce(obj->>'key','')='' or projects ? (obj->>'key') then raise exception 'invalid project key'; end if;
+  if obj->>'goal_key' is not null and not (goals ? (obj->>'goal_key')) then raise exception 'unknown goal key'; end if;
+  insert into public.os_projects(org_id,goal_id,title,outcome,due_on) values(o,(goals->>(obj->>'goal_key'))::uuid,obj->>'title',obj->>'outcome',nullif(obj->>'due_on','')::date) returning id into v;
+  projects:=projects||jsonb_build_object(obj->>'key',v);
+ end loop;
+ for obj in select value from jsonb_array_elements(coalesce(_plan->'sops','[]'::jsonb)) loop
+  if coalesce(obj->>'key','')='' or sops ? (obj->>'key') then raise exception 'invalid SOP key'; end if;
+  insert into public.os_sops(org_id,title,pole,version,steps) values(o,obj->>'title',obj->>'pole',coalesce((obj->>'version')::integer,1),obj->>'steps') returning id into v;
+  sops:=sops||jsonb_build_object(obj->>'key',v);
+ end loop;
+ for obj in select value from jsonb_array_elements(coalesce(_plan->'tasks','[]'::jsonb)) loop
+  if obj->>'project_key' is not null and not (projects ? (obj->>'project_key')) then raise exception 'unknown project key'; end if;
+  if obj->>'sop_key' is not null and not (sops ? (obj->>'sop_key')) then raise exception 'unknown SOP key'; end if;
+  insert into public.os_tasks(org_id,project_id,sop_id,assignee_id,title,pole,expected,priority,due_on)
+  values(o,(projects->>(obj->>'project_key'))::uuid,(sops->>(obj->>'sop_key'))::uuid,auth.uid(),obj->>'title',obj->>'pole',obj->>'expected',obj->>'priority',nullif(obj->>'due_on','')::date);
+ end loop;
+ for obj in select value from jsonb_array_elements(coalesce(_plan->'receivables','[]'::jsonb)) loop
+  insert into public.os_receivables(org_id,label,amount_cents,due_on) values(o,obj->>'label',(obj->>'amount_cents')::bigint,nullif(obj->>'due_on','')::date);
+ end loop;
+ for obj in select value from jsonb_array_elements(coalesce(_plan->'decisions','[]'::jsonb)) loop
+  insert into public.os_decisions(org_id,title,rationale) values(o,obj->>'title',obj->>'rationale');
+ end loop;
+ insert into public.os_imports(user_id,import_key,org_id) values(auth.uid(),k,o);
+ return o;
+end $$;
+revoke all on function public.os_import_plan(jsonb) from public,anon,authenticated;
+grant execute on function public.os_import_plan(jsonb) to authenticated;
