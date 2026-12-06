@@ -102,7 +102,7 @@ begin
      (old.status in ('todo','doing') and new.status='blocked' and length(btrim(new.blocker))>0) or
      (old.status in ('todo','doing','blocked') and new.status='submitted' and length(btrim(new.evidence))>0) or
      (manager and old.status='submitted' and new.status='done' and new.evidence=old.evidence and new.blocker=old.blocker) or
-     (manager and old.status in ('submitted','done') and new.status='todo')
+     (manager and old.status in ('submitted','done') and new.status='todo' and new.evidence='' and new.blocker='' and cardinality(new.checked_steps)=0)
    ) then raise exception 'invalid task transition'; end if;
    new.updated_at := now();
  end if;
@@ -294,7 +294,7 @@ begin
      (old.status in ('todo','doing') and new.status='blocked' and length(btrim(new.blocker))>0) or
      (old.status in ('todo','doing','blocked') and new.status='submitted' and length(btrim(new.evidence))>0) or
      (manager and old.status='submitted' and new.status='done' and new.evidence=old.evidence and new.blocker=old.blocker) or
-     (manager and old.status in ('submitted','done') and new.status='todo')
+     (manager and old.status in ('submitted','done') and new.status='todo' and new.evidence='' and new.blocker='')
    ) then raise exception 'invalid task transition'; end if;
    new.updated_at := now();
  end if;
@@ -390,7 +390,7 @@ declare n integer := 0;
 begin
  if new.depends_on is not null and new.status in ('doing','submitted','done') and not exists(select 1 from public.os_tasks where org_id=new.org_id and id=new.depends_on and status='done') then raise exception 'dependency not validated'; end if;
  if new.sop_id is not null then
-   select count(*) into n from public.os_sops s cross join lateral regexp_split_to_table(s.steps, E'\\n') as step(line) where s.org_id=new.org_id and s.id=new.sop_id and length(btrim(step.line))>0;
+   select count(*) into n from public.os_sops s cross join lateral regexp_split_to_table(replace(s.steps, chr(13), ''), chr(10)) as step(line) where s.org_id=new.org_id and s.id=new.sop_id and length(btrim(step.line, chr(32)||chr(9)))>0;
  end if;
  if exists(select 1 from unnest(new.checked_steps) x where x is null or x<1 or x>n) or cardinality(new.checked_steps)<>(select count(distinct x) from unnest(new.checked_steps) x) then raise exception 'invalid SOP step'; end if;
  if new.status in ('submitted','done') and cardinality(new.checked_steps)<>n then raise exception 'SOP steps incomplete'; end if;
@@ -407,3 +407,52 @@ create function public.os_dependency_readiness(_org uuid) returns table(task_id 
 $$;
 revoke all on function public.os_dependency_readiness(uuid) from public,anon,authenticated;
 grant execute on function public.os_dependency_readiness(uuid) to authenticated;
+
+create unique index os_receipts_reference_unique on public.os_receipts(org_id,receivable_id,reference);
+
+-- Scheduled templates are explicit owner decisions. Materialisation is idempotent and only runs on owner action.
+create table public.os_routines (
+ id uuid primary key default gen_random_uuid(), org_id uuid not null references public.os_orgs(id),
+ title text not null check(length(btrim(title)) between 1 and 200),
+ expected text not null check(length(btrim(expected)) between 1 and 2000),
+ pole text not null check(length(btrim(pole)) between 1 and 80),
+ assignee_id uuid not null references auth.users(id),
+ priority text not null default 'P1' check(priority in ('P0','P1','P2')),
+ effort_minutes int not null default 30 check(effort_minutes between 1 and 1440),
+ frequency text not null check(frequency in ('daily','weekly')),
+ next_due date not null, active boolean not null default true,
+ created_at timestamptz not null default now(), unique(org_id,id)
+);
+alter table public.os_tasks add column routine_id uuid,
+ add constraint os_tasks_routine_same_org foreign key(org_id,routine_id) references public.os_routines(org_id,id);
+create unique index os_routine_occurrence on public.os_tasks(routine_id,due_on) where routine_id is not null;
+alter table public.os_routines enable row level security;
+revoke all on public.os_routines from public,anon,authenticated;
+grant select on public.os_routines to authenticated;
+grant insert(org_id,title,expected,pole,assignee_id,priority,effort_minutes,frequency,next_due) on public.os_routines to authenticated;
+grant update(active) on public.os_routines to authenticated;
+create policy os_routine_read on public.os_routines for select to authenticated using(os_private.is_owner(org_id));
+create policy os_routine_add on public.os_routines for insert to authenticated with check(os_private.is_owner(org_id) and (assignee_id=auth.uid() or exists(select 1 from public.os_members m where m.org_id=os_routines.org_id and m.user_id=os_routines.assignee_id)));
+create policy os_routine_pause on public.os_routines for update to authenticated using(os_private.is_owner(org_id)) with check(os_private.is_owner(org_id));
+
+create function public.os_materialize_routines(_org uuid) returns integer language plpgsql security definer set search_path = '' as $$
+declare r public.os_routines; day date; today date:=(now() at time zone 'Europe/Paris')::date; step integer; n integer:=0; added integer; loops integer;
+begin
+ if not os_private.is_owner(_org) then raise exception 'forbidden'; end if;
+ for r in select * from public.os_routines where org_id=_org and active and next_due<=today order by next_due,id for update loop
+  -- Removed collaborators cannot receive new tasks; the owner must pause/recreate the routine.
+  if r.assignee_id<>auth.uid() and not exists(select 1 from public.os_members where org_id=_org and user_id=r.assignee_id) then continue; end if;
+  day:=r.next_due; step:=case when r.frequency='daily' then 1 else 7 end; loops:=0;
+  while day<=today and loops<31 loop
+   insert into public.os_tasks(org_id,title,pole,expected,assignee_id,priority,due_on,effort_minutes,routine_id)
+   values(_org,r.title,r.pole,r.expected,r.assignee_id,r.priority,day,r.effort_minutes,r.id)
+   on conflict(routine_id,due_on) where routine_id is not null do nothing;
+   get diagnostics added=row_count; n:=n+added;
+   day:=day+step; loops:=loops+1;
+  end loop;
+  update public.os_routines set next_due=day where id=r.id;
+ end loop;
+ return n;
+end $$;
+revoke all on function public.os_materialize_routines(uuid) from public,anon,authenticated;
+grant execute on function public.os_materialize_routines(uuid) to authenticated;
