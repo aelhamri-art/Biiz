@@ -1,0 +1,27 @@
+name: BIIZ OS quality
+on:
+  pull_request:
+    paths:
+      - "src/components/os/**"
+      - "src/lib/os.ts"
+      - "src/routes/**"
+      - "src/test/os.test.ts"
+      - "docs/biiz-os/**"
+      - ".github/workflows/os-quality.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install dependencies
+        run: npm install --legacy-peer-deps --no-audit --no-fund
+      - name: All BIIZ tests
+        run: npm test -- --run
+      - name: Production build
+        run: npm run build
