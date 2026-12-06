@@ -154,4 +154,98 @@ create policy os_sop_add on public.os_sops for insert to authenticated with chec
 create policy os_inbox_read on public.os_inbox for select to authenticated using(os_private.is_member(org_id) and (author_id=auth.uid() or os_private.is_owner(org_id)));
 create policy os_inbox_add on public.os_inbox for insert to authenticated with check(os_private.is_member(org_id) and author_id=auth.uid());
 create policy os_audit_read on public.os_audit for select to authenticated using(os_private.is_owner(org_id));
+-- Owner-only decision journal and manual receivables; never claim bank reconciliation.
+alter table public.os_members add column display_name text not null default '' check(char_length(display_name)<=120);
+alter table public.os_inbox add column processed boolean not null default false;
+alter table public.os_audit add column evidence text not null default '', add column blocker text not null default '';
+create or replace function os_private.audit_task() returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+ insert into public.os_audit(org_id,task_id,actor_id,old_status,new_status,evidence,blocker)
+ values(new.org_id,new.id,auth.uid(),case when tg_op='UPDATE' then old.status else null end,new.status,new.evidence,new.blocker);
+ return new;
+end $$;
+
+create table public.os_decisions (
+ id uuid primary key default gen_random_uuid(), org_id uuid not null references public.os_orgs(id),
+ title text not null check(length(btrim(title)) between 1 and 200),
+ rationale text not null check(length(btrim(rationale)) between 1 and 10000),
+ created_at timestamptz not null default now()
+);
+create table public.os_receivables (
+ id uuid primary key default gen_random_uuid(), org_id uuid not null references public.os_orgs(id),
+ label text not null check(length(btrim(label)) between 1 and 200),
+ amount_cents bigint not null check(amount_cents between 1 and 100000000000),
+ due_on date, created_at timestamptz not null default now(), unique(org_id,id)
+);
+create table public.os_receipts (
+ id uuid primary key default gen_random_uuid(), org_id uuid not null references public.os_orgs(id),
+ receivable_id uuid not null, amount_cents bigint not null check(amount_cents>0),
+ received_on date not null, reference text not null check(length(btrim(reference)) between 1 and 500),
+ created_at timestamptz not null default now(),
+ foreign key(org_id,receivable_id) references public.os_receivables(org_id,id)
+);
+create table public.os_invites (
+ id uuid primary key default gen_random_uuid(), org_id uuid not null references public.os_orgs(id),
+ email text not null check(length(email) between 3 and 320 and email=lower(btrim(email))),
+ display_name text not null check(length(btrim(display_name)) between 1 and 120),
+ pole text not null check(length(btrim(pole)) between 1 and 80),
+ expires_at timestamptz not null default now()+interval '7 days',
+ created_at timestamptz not null default now(),
+ unique(org_id,email)
+);
+do $$
+declare t text;
+begin
+ foreach t in array array['os_decisions','os_receivables','os_receipts','os_invites'] loop
+  execute format('alter table public.%I enable row level security',t);
+  execute format('revoke all on public.%I from public,anon,authenticated',t);
+  execute format('grant select on public.%I to authenticated',t);
+  execute format('create policy owner_read on public.%I for select to authenticated using(os_private.is_owner(org_id))',t);
+  execute format('create policy owner_add on public.%I for insert to authenticated with check(os_private.is_owner(org_id))',t);
+ end loop;
+end $$;
+grant insert(org_id,title,rationale) on public.os_decisions to authenticated;
+grant insert(org_id,label,amount_cents,due_on) on public.os_receivables to authenticated;
+grant insert(org_id,receivable_id,amount_cents,received_on,reference) on public.os_receipts to authenticated;
+grant insert(org_id,email,display_name,pole) on public.os_invites to authenticated;
+grant delete on public.os_invites to authenticated;
+create policy invite_revoke on public.os_invites for delete to authenticated using(os_private.is_owner(org_id));
+grant update(processed) on public.os_inbox to authenticated;
+create policy inbox_triage on public.os_inbox for update to authenticated using(os_private.is_owner(org_id)) with check(os_private.is_owner(org_id));
+grant insert(display_name) on public.os_members to authenticated;
+create index os_receipts_ref_idx on public.os_receipts(org_id,receivable_id);
+
+-- Serialize receipt recording to prohibit concurrent overpayment.
+create function os_private.check_receipt() returns trigger language plpgsql security definer set search_path = '' as $$
+declare total bigint; already bigint;
+begin
+ if not os_private.is_owner(new.org_id) then raise exception 'forbidden'; end if;
+ select amount_cents into total from public.os_receivables where org_id=new.org_id and id=new.receivable_id for update;
+ if total is null then raise exception 'unknown receivable'; end if;
+ select coalesce(sum(amount_cents),0) into already from public.os_receipts where org_id=new.org_id and receivable_id=new.receivable_id;
+ if new.amount_cents>total-already then raise exception 'amount exceeds outstanding balance'; end if;
+ if new.received_on > (now() at time zone 'Europe/Paris')::date then raise exception 'future receipt'; end if;
+ return new;
+end $$;
+create trigger os_check_receipt before insert on public.os_receipts for each row execute function os_private.check_receipt();
+revoke all on function os_private.check_receipt() from public,anon,authenticated;
+
+-- Claim only via the current user's verified email, never a caller-provided identity.
+create function public.os_claim_invites() returns integer language plpgsql security definer set search_path = '' as $$
+declare n integer; current_email text;
+begin
+ if auth.uid() is null then raise exception 'authentication required'; end if;
+ select lower(email) into current_email from auth.users where id=auth.uid() and email_confirmed_at is not null;
+ if current_email is null then return 0; end if;
+ with claimed as (
+  delete from public.os_invites where email=current_email and expires_at>now() returning org_id,pole,display_name
+ )
+ insert into public.os_members(org_id,user_id,pole,display_name)
+ select org_id,auth.uid(),pole,display_name from claimed
+ on conflict(org_id,user_id) do nothing;
+ get diagnostics n = row_count;
+ return n;
+end $$;
+revoke all on function public.os_claim_invites() from public,anon,authenticated;
+grant execute on function public.os_claim_invites() to authenticated;
 commit;
