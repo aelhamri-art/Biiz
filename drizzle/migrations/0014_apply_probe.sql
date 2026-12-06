@@ -1,0 +1,1 @@
+create table public.os_apply_probe (id uuid primary key default gen_random_uuid());

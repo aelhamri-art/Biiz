@@ -45,3 +45,8 @@
 - [ ] Centraliser métriques, funnels Barber/Wash, clients, cohortes, qualité et insights avec tests.
 - [ ] Livrer Cockpit Data, Customer 360, Data Lab drillable et analyses épinglées.
 - [ ] Vérifier RLS, ingestion, tests, build et parcours desktop/mobile sans publier.
+
+# BIIZ OS — Ouverture
+- [ ] Appliquer la migration OS (0013) : tables isolées, RLS, RPC d'import et de claim.
+- [ ] Ajouter l'entrée OS dans le cockpit marketing.
+- [ ] Vérifier la page /os chargée, les tests, le build et le responsive.
