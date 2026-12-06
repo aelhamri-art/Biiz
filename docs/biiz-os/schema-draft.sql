@@ -1,0 +1,157 @@
+-- BIIZ OS schema proposal. DO NOT apply to production until reviewed and tested.
+begin;
+create schema if not exists os_private;
+revoke all on schema os_private from public, anon, authenticated;
+grant usage on schema os_private to authenticated;
+
+create table public.os_orgs (
+ id uuid primary key default gen_random_uuid(),
+ name text not null check (char_length(btrim(name)) between 1 and 120),
+ owner_id uuid not null default auth.uid() references auth.users(id) on delete restrict,
+ created_at timestamptz not null default now()
+);
+create table public.os_members (
+ org_id uuid not null references public.os_orgs(id) on delete restrict,
+ user_id uuid not null references auth.users(id) on delete restrict,
+ pole text not null check (char_length(btrim(pole)) between 1 and 80),
+ created_at timestamptz not null default now(),
+ primary key(org_id,user_id)
+);
+create function os_private.is_owner(o uuid) returns boolean language sql stable security definer set search_path = '' as $$
+ select auth.uid() is not null and exists(select 1 from public.os_orgs where id=o and owner_id=auth.uid())
+$$;
+create function os_private.is_member(o uuid) returns boolean language sql stable security definer set search_path = '' as $$
+ select os_private.is_owner(o) or exists(select 1 from public.os_members where org_id=o and user_id=auth.uid())
+$$;
+revoke all on function os_private.is_owner(uuid),os_private.is_member(uuid) from public,anon,authenticated;
+grant execute on function os_private.is_owner(uuid),os_private.is_member(uuid) to authenticated;
+
+create table public.os_goals (
+ id uuid primary key default gen_random_uuid(), org_id uuid not null references public.os_orgs(id),
+ title text not null check (char_length(btrim(title)) between 1 and 200),
+ metric text not null check (char_length(btrim(metric)) between 1 and 300),
+ due_on date, created_at timestamptz not null default now(), unique(org_id,id)
+);
+create table public.os_projects (
+ id uuid primary key default gen_random_uuid(), org_id uuid not null references public.os_orgs(id),
+ goal_id uuid, title text not null check (char_length(btrim(title)) between 1 and 200),
+ outcome text not null check (char_length(btrim(outcome)) between 1 and 1000),
+ due_on date, created_at timestamptz not null default now(), unique(org_id,id),
+ foreign key(org_id,goal_id) references public.os_goals(org_id,id)
+);
+create table public.os_sops (
+ id uuid primary key default gen_random_uuid(), org_id uuid not null references public.os_orgs(id),
+ title text not null check (char_length(btrim(title)) between 1 and 200),
+ pole text not null check (char_length(btrim(pole)) between 1 and 80),
+ version integer not null check(version>0),
+ steps text not null check (char_length(btrim(steps)) between 1 and 20000),
+ created_at timestamptz not null default now(),
+ unique(org_id,id), unique(org_id,title,version)
+);
+create table public.os_tasks (
+ id uuid primary key default gen_random_uuid(), org_id uuid not null references public.os_orgs(id),
+ project_id uuid, sop_id uuid,
+ assignee_id uuid not null references auth.users(id),
+ title text not null check (char_length(btrim(title)) between 1 and 200),
+ pole text not null check (char_length(btrim(pole)) between 1 and 80),
+ expected text not null check (char_length(btrim(expected)) between 1 and 2000),
+ priority text not null default 'P1' check(priority in ('P0','P1','P2')),
+ due_on date, status text not null default 'todo' check(status in ('todo','doing','blocked','submitted','done')),
+ evidence text not null default '' check(char_length(evidence)<=10000),
+ blocker text not null default '' check(char_length(blocker)<=5000),
+ created_at timestamptz not null default now(), updated_at timestamptz not null default now(),
+ foreign key(org_id,project_id) references public.os_projects(org_id,id),
+ foreign key(org_id,sop_id) references public.os_sops(org_id,id),
+ check(status not in ('submitted','done') or length(btrim(evidence))>0),
+ check(status <> 'blocked' or length(btrim(blocker))>0)
+);
+create table public.os_inbox (
+ id uuid primary key default gen_random_uuid(), org_id uuid not null references public.os_orgs(id),
+ author_id uuid not null default auth.uid() references auth.users(id),
+ body text not null check (char_length(btrim(body)) between 1 and 10000),
+ created_at timestamptz not null default now()
+);
+create table public.os_audit (
+ id bigint generated always as identity primary key,
+ org_id uuid not null references public.os_orgs(id),
+ task_id uuid not null references public.os_tasks(id),
+ actor_id uuid not null references auth.users(id),
+ old_status text, new_status text not null,
+ created_at timestamptz not null default now()
+);
+create index os_members_user_idx on public.os_members(user_id,org_id);
+create index os_tasks_assignee_idx on public.os_tasks(org_id,assignee_id,status,due_on);
+create index os_tasks_sop_idx on public.os_tasks(org_id,sop_id);
+create index os_audit_org_idx on public.os_audit(org_id,created_at desc);
+create index os_inbox_org_idx on public.os_inbox(org_id,created_at desc);
+
+-- The client cannot change assignee, scope or expected outcome through task status updates.
+create function os_private.enforce_task() returns trigger language plpgsql security definer set search_path = '' as $$
+declare manager boolean;
+begin
+ manager := os_private.is_owner(new.org_id);
+ if auth.uid() is null then raise exception 'authentication required'; end if;
+ if tg_op='INSERT' then
+   if not manager or new.status<>'todo' or new.evidence<>'' or new.blocker<>'' then raise exception 'invalid creation'; end if;
+   if new.assignee_id<>auth.uid() and not exists(select 1 from public.os_members where org_id=new.org_id and user_id=new.assignee_id) then raise exception 'assignee is not a member'; end if;
+ else
+   if not manager and old.assignee_id<>auth.uid() then raise exception 'forbidden'; end if;
+   if not (
+     (old.status='todo' and new.status='doing') or
+     (old.status='blocked' and new.status='doing') or
+     (old.status in ('todo','doing') and new.status='blocked' and length(btrim(new.blocker))>0) or
+     (old.status in ('todo','doing','blocked') and new.status='submitted' and length(btrim(new.evidence))>0) or
+     (manager and old.status='submitted' and new.status='done' and new.evidence=old.evidence and new.blocker=old.blocker) or
+     (manager and old.status in ('submitted','done') and new.status='todo')
+   ) then raise exception 'invalid task transition'; end if;
+   new.updated_at := now();
+ end if;
+ return new;
+end $$;
+create trigger os_enforce_task before insert or update on public.os_tasks for each row execute function os_private.enforce_task();
+create function os_private.audit_task() returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+ insert into public.os_audit(org_id,task_id,actor_id,old_status,new_status)
+ values(new.org_id,new.id,auth.uid(),case when tg_op='UPDATE' then old.status else null end,new.status);
+ return new;
+end $$;
+create trigger os_audit_task after insert or update on public.os_tasks for each row execute function os_private.audit_task();
+revoke all on function os_private.enforce_task(),os_private.audit_task() from public,anon,authenticated;
+
+-- Explicit grants and RLS; no anon access and no broad UPDATE/DELETE grants.
+do $$
+declare t text;
+begin
+ foreach t in array array['os_orgs','os_members','os_goals','os_projects','os_sops','os_tasks','os_inbox','os_audit'] loop
+  execute format('alter table public.%I enable row level security',t);
+  execute format('revoke all on public.%I from public,anon,authenticated',t);
+  execute format('grant select on public.%I to authenticated',t);
+ end loop;
+end $$;
+grant insert(name) on public.os_orgs to authenticated;
+grant insert(org_id,user_id,pole) on public.os_members to authenticated;
+grant delete on public.os_members to authenticated;
+grant insert(org_id,title,metric,due_on) on public.os_goals to authenticated;
+grant insert(org_id,goal_id,title,outcome,due_on) on public.os_projects to authenticated;
+grant insert(org_id,title,pole,version,steps) on public.os_sops to authenticated;
+grant insert(org_id,project_id,sop_id,assignee_id,title,pole,expected,priority,due_on) on public.os_tasks to authenticated;
+grant update(status,evidence,blocker) on public.os_tasks to authenticated;
+grant insert(org_id,body) on public.os_inbox to authenticated;
+create policy os_org_read on public.os_orgs for select to authenticated using(os_private.is_member(id));
+create policy os_org_create on public.os_orgs for insert to authenticated with check(owner_id=auth.uid());
+create policy os_member_read on public.os_members for select to authenticated using(os_private.is_owner(org_id) or user_id=auth.uid());
+create policy os_member_add on public.os_members for insert to authenticated with check(os_private.is_owner(org_id));
+create policy os_member_remove on public.os_members for delete to authenticated using(os_private.is_owner(org_id));
+create policy os_goal_read on public.os_goals for select to authenticated using(os_private.is_owner(org_id));
+create policy os_goal_add on public.os_goals for insert to authenticated with check(os_private.is_owner(org_id));
+create policy os_project_read on public.os_projects for select to authenticated using(os_private.is_owner(org_id));
+create policy os_project_add on public.os_projects for insert to authenticated with check(os_private.is_owner(org_id));
+create policy os_task_read on public.os_tasks for select to authenticated using(os_private.is_member(org_id) and (os_private.is_owner(org_id) or assignee_id=auth.uid()));
+create policy os_task_add on public.os_tasks for insert to authenticated with check(os_private.is_owner(org_id));
+create policy os_task_update on public.os_tasks for update to authenticated using(os_private.is_member(org_id) and (os_private.is_owner(org_id) or assignee_id=auth.uid())) with check(os_private.is_member(org_id) and (os_private.is_owner(org_id) or assignee_id=auth.uid()));
+create policy os_sop_read on public.os_sops for select to authenticated using(os_private.is_owner(org_id) or (os_private.is_member(org_id) and (exists(select 1 from public.os_members m where m.org_id=os_sops.org_id and m.user_id=auth.uid() and m.pole=os_sops.pole) or exists(select 1 from public.os_tasks t where t.org_id=os_sops.org_id and t.sop_id=os_sops.id and t.assignee_id=auth.uid()))));
+create policy os_sop_add on public.os_sops for insert to authenticated with check(os_private.is_owner(org_id));
+create policy os_inbox_read on public.os_inbox for select to authenticated using(os_private.is_member(org_id) and (author_id=auth.uid() or os_private.is_owner(org_id)));
+create policy os_inbox_add on public.os_inbox for insert to authenticated with check(os_private.is_member(org_id) and author_id=auth.uid());
+create policy os_audit_read on public.os_audit for select to authenticated using(os_private.is_owner(org_id));
+commit;
