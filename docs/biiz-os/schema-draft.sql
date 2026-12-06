@@ -137,7 +137,7 @@ grant insert(org_id,title,pole,version,steps) on public.os_sops to authenticated
 grant insert(org_id,project_id,sop_id,assignee_id,title,pole,expected,priority,due_on) on public.os_tasks to authenticated;
 grant update(status,evidence,blocker) on public.os_tasks to authenticated;
 grant insert(org_id,body) on public.os_inbox to authenticated;
-create policy os_org_read on public.os_orgs for select to authenticated using(os_private.is_member(id));
+create policy os_org_read on public.os_orgs for select to authenticated using(owner_id=auth.uid() or os_private.is_member(id));
 create policy os_org_create on public.os_orgs for insert to authenticated with check(owner_id=auth.uid());
 create policy os_member_read on public.os_members for select to authenticated using(os_private.is_owner(org_id) or user_id=auth.uid());
 create policy os_member_add on public.os_members for insert to authenticated with check(os_private.is_owner(org_id));
@@ -248,4 +248,69 @@ begin
 end $$;
 revoke all on function public.os_claim_invites() from public,anon,authenticated;
 grant execute on function public.os_claim_invites() to authenticated;
+-- Explicit DG edits are audited; employees cannot modify assignments or approved goals.
+create table public.os_plan_changes (
+ id bigint generated always as identity primary key,
+ org_id uuid not null references public.os_orgs(id),
+ entity text not null, entity_id uuid not null,
+ actor_id uuid not null references auth.users(id),
+ reason text not null check(length(btrim(reason)) between 1 and 2000),
+ old_data jsonb not null, new_data jsonb not null,
+ created_at timestamptz not null default now()
+);
+alter table public.os_plan_changes enable row level security;
+revoke all on public.os_plan_changes from public,anon,authenticated;
+grant select on public.os_plan_changes to authenticated;
+create policy os_plan_change_read on public.os_plan_changes for select to authenticated using(os_private.is_owner(org_id));
+
+-- Task metadata edits are allowed only through the owner-checked RPC, never a direct grant.
+create or replace function os_private.enforce_task() returns trigger language plpgsql security definer set search_path = '' as $$
+declare manager boolean;
+begin
+ manager := os_private.is_owner(new.org_id);
+ if auth.uid() is null then raise exception 'authentication required'; end if;
+ if tg_op='INSERT' then
+   if not manager or new.status<>'todo' or new.evidence<>'' or new.blocker<>'' then raise exception 'invalid creation'; end if;
+   if new.assignee_id<>auth.uid() and not exists(select 1 from public.os_members where org_id=new.org_id and user_id=new.assignee_id) then raise exception 'assignee is not a member'; end if;
+ else
+   if not manager and old.assignee_id<>auth.uid() then raise exception 'forbidden'; end if;
+   if new.status=old.status and manager and current_setting('os.plan_edit',true)='yes' and new.status in ('todo','doing','blocked') and new.evidence=old.evidence and new.blocker=old.blocker then
+     if new.assignee_id<>auth.uid() and not exists(select 1 from public.os_members where org_id=new.org_id and user_id=new.assignee_id) then raise exception 'assignee is not a member'; end if;
+   elsif not (
+     (old.status='todo' and new.status='doing') or
+     (old.status='blocked' and new.status='doing') or
+     (old.status in ('todo','doing') and new.status='blocked' and length(btrim(new.blocker))>0) or
+     (old.status in ('todo','doing','blocked') and new.status='submitted' and length(btrim(new.evidence))>0) or
+     (manager and old.status='submitted' and new.status='done' and new.evidence=old.evidence and new.blocker=old.blocker) or
+     (manager and old.status in ('submitted','done') and new.status='todo')
+   ) then raise exception 'invalid task transition'; end if;
+   new.updated_at := now();
+ end if;
+ return new;
+end $$;
+
+create function public.os_replan_task(_org uuid,_task uuid,_title text,_expected text,_priority text,_due date,_assignee uuid,_reason text) returns void language plpgsql security definer set search_path = '' as $$
+declare old_row public.os_tasks; new_row public.os_tasks;
+begin
+ if not os_private.is_owner(_org) or length(btrim(coalesce(_reason,'')))=0 then raise exception 'forbidden or missing reason'; end if;
+ select * into old_row from public.os_tasks where org_id=_org and id=_task for update;
+ if not found or old_row.status not in ('todo','doing','blocked') then raise exception 'mission unavailable'; end if;
+ perform set_config('os.plan_edit','yes',true);
+ update public.os_tasks set title=_title,expected=_expected,priority=_priority,due_on=_due,assignee_id=_assignee where org_id=_org and id=_task returning * into new_row;
+ perform set_config('os.plan_edit','no',true);
+ insert into public.os_plan_changes(org_id,entity,entity_id,actor_id,reason,old_data,new_data) values(_org,'task',_task,auth.uid(),_reason,to_jsonb(old_row),to_jsonb(new_row));
+end $$;
+revoke all on function public.os_replan_task(uuid,uuid,text,text,text,date,uuid,text) from public,anon,authenticated;
+grant execute on function public.os_replan_task(uuid,uuid,text,text,text,date,uuid,text) to authenticated;
+create function public.os_replan_goal(_org uuid,_goal uuid,_title text,_metric text,_due date,_reason text) returns void language plpgsql security definer set search_path = '' as $$
+declare old_row public.os_goals; new_row public.os_goals;
+begin
+ if not os_private.is_owner(_org) or length(btrim(coalesce(_reason,'')))=0 then raise exception 'forbidden or missing reason'; end if;
+ select * into old_row from public.os_goals where org_id=_org and id=_goal for update;
+ if not found then raise exception 'goal unavailable'; end if;
+ update public.os_goals set title=_title,metric=_metric,due_on=_due where org_id=_org and id=_goal returning * into new_row;
+ insert into public.os_plan_changes(org_id,entity,entity_id,actor_id,reason,old_data,new_data) values(_org,'goal',_goal,auth.uid(),_reason,to_jsonb(old_row),to_jsonb(new_row));
+end $$;
+revoke all on function public.os_replan_goal(uuid,uuid,text,text,date,text) from public,anon,authenticated;
+grant execute on function public.os_replan_goal(uuid,uuid,text,text,date,text) to authenticated;
 commit;
