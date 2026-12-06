@@ -1,10 +1,10 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import QRCode from "qrcode";
 import {
   BarChart3, CalendarDays, ChevronDown, ClipboardList, FileText, Link2,
-  ChefHat, LayoutDashboard, Megaphone, Target, LogOut, Plus, Settings2, Sparkles, Users, Waypoints, MousePointer2, TrendingUp, Activity, QrCode, Pencil, Archive, ArchiveRestore, Trash2, Smartphone, Clapperboard, Database,
+  ChefHat, LayoutDashboard, Megaphone, Target, LogOut, Plus, Settings2, Sparkles, Users, Waypoints, MousePointer2, TrendingUp, Activity, QrCode, Pencil, Archive, ArchiveRestore, Trash2, Smartphone, Clapperboard, Database, Radar,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { BiizFooter } from "@/components/biiz-footer";
@@ -242,6 +242,7 @@ function AppPage() {
                 <TabsTrigger value="data"><Database />BIIZ Data</TabsTrigger>
                 <TabsTrigger value="production"><ChefHat />Production & équipe</TabsTrigger>
               </TabsList>
+              <Link to="/os" className="biiz-sidebar-os"><Radar />OS · Tour de contrôle</Link>
               <ChevronDown className="biiz-tabs-hint" />
               <div className="biiz-sidebar-footer"><span className="flex items-center gap-2"><Activity className="size-3.5" />Espace collaboratif</span><span className="mt-2 block">BIIZ par Axium Studios</span></div>
               </div>

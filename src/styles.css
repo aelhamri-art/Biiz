@@ -128,6 +128,9 @@
   .biiz-mark { display: grid; height: 2.25rem; width: 2.25rem; flex-shrink: 0; place-items: center; border-radius: 7px; background: var(--primary); color: var(--primary-foreground); font-size: 21px; font-weight: 700; }
   .biiz-sidebar-brand { display: none; }
   .biiz-sidebar-footer { display: none; }
+  .biiz-sidebar-os { display: flex; align-items: center; gap: 8px; padding: 10px 20px; font-size: 12px; color: var(--muted-foreground); text-decoration: none; border-bottom: 1px solid var(--border); }
+  .biiz-sidebar-os svg { height: 14px; width: 14px; flex-shrink: 0; }
+  .biiz-sidebar-os:hover { background: var(--muted); color: var(--foreground); }
   .biiz-stat { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-width: 0; border-radius: 8px; background: var(--card); padding: 18px 20px; box-shadow: var(--biiz-shadow-surface); }
   .biiz-stat-icon { display: grid; place-items: center; width: 36px; height: 36px; flex-shrink: 0; border-radius: 7px; background: var(--muted); color: var(--muted-foreground); }
   .biiz-tabs-shell { position: relative; min-width: 0; border-bottom: 1px solid var(--border); }
@@ -193,6 +196,8 @@
   .biiz-app .biiz-navigation .biiz-tabs [role="tab"]:nth-of-type(9) { margin-top: 22px; }
   .biiz-app .biiz-navigation .biiz-tabs-hint { display: none; }
   .biiz-app .biiz-sidebar-footer { display: block; margin-top: auto; padding: 16px 12px 0; border-top: 1px solid var(--border); font-size: 11px; color: var(--muted-foreground); }
+  .biiz-app .biiz-sidebar-os { margin-top: 18px; border: 0; border-radius: 6px; padding: 11px 12px; font-size: 13px; }
+  .biiz-app .biiz-sidebar-os:hover { background: var(--sidebar-accent); color: var(--primary); }
   .biiz-app .biiz-header-brand { display: none; }
   .biiz-app > .biiz-credit { margin-left: 232px; }
 }

@@ -82,7 +82,7 @@ export const Route = createFileRoute("/api/public/ingest/$sourceId")({
             session_id: e.session_id ?? null, utm_source: e.utm_source ?? e.source ?? null, utm_medium: e.utm_medium ?? null,
             utm_campaign: e.utm_campaign ?? null, utm_content: e.utm_content ?? null, capability: e.capability ?? null,
             revenue_cents: e.revenue_cents ?? null, currency: e.currency ?? (e.revenue_cents !== null && e.revenue_cents !== undefined ? "EUR" : null),
-            metadata: (e.metadata ?? {}) as Json,
+            metadata: (e.metadata ?? {}) as NonNullable<Json>,
           }));
           if (rows.length) {
             const { data: inserted, error } = await supabaseAdmin.from("bi_events").upsert(rows, { onConflict: "source_id,external_event_id", ignoreDuplicates: true }).select("id");
