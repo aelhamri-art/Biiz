@@ -49,6 +49,13 @@ do $$begin
  exception when insufficient_privilege then null; end;
 end$$;
 update public.os_tasks set status='doing' where id=:'task';
+do $begin
+ begin
+  update public.os_tasks set status='submitted',evidence='without checklist' where id=current_setting('os.test.task')::uuid;
+  raise exception 'test: unchecked SOP accepted';
+ exception when others then if sqlerrm<>'SOP steps incomplete' then raise; end if; end;
+end$;
+update public.os_tasks set checked_steps=array[1] where id=:'task';
 update public.os_tasks set status='submitted',evidence='verified result' where id=:'task';
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',true);
 do $$begin
@@ -64,5 +71,21 @@ end$$;
 delete from public.os_members where org_id=:'org' and user_id='00000000-0000-0000-0000-000000000002';
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
 do $$begin if exists(select 1 from public.os_tasks) then raise exception 'revoked member retained access'; end if; end$$;
+-- Import must be transactional and idempotent and scope all records to the caller.
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
+do $
+declare first_id uuid; second_id uuid; imported jsonb := '{"format":1,"import_key":"fixture","organisation":"Imported test","goals":[{"key":"g","title":"Goal","metric":"Result"}],"projects":[{"key":"p","goal_key":"g","title":"Project","outcome":"Outcome"}],"sops":[{"key":"s","title":"SOP","pole":"Sales","steps":"Step"}],"tasks":[{"project_key":"p","sop_key":"s","title":"Task","pole":"Sales","expected":"Proof","priority":"P1"}],"receivables":[{"label":"Test","amount_cents":100}],"decisions":[]}'::jsonb;
+begin
+ first_id:=public.os_import_plan(imported);
+ second_id:=public.os_import_plan(imported);
+ if first_id<>second_id then raise exception 'duplicate import'; end if;
+ if (select count(*) from public.os_tasks where org_id=first_id)<>1 then raise exception 'bad task import'; end if;
+ if (select count(*) from public.os_receivables where org_id=first_id)<>1 then raise exception 'bad receivable import'; end if;
+ begin
+  perform public.os_import_plan(jsonb_set(jsonb_set(imported,'{import_key}','"invalid"'),'{tasks,0,project_key}','"missing"'));
+  raise exception 'test: invalid project import accepted';
+ exception when others then if sqlerrm<>'unknown project key' then raise; end if; end;
+ if exists(select 1 from public.os_imports where import_key='invalid') then raise exception 'invalid import persisted'; end if;
+end$;
 reset role;
 rollback;
