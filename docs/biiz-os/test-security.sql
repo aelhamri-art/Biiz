@@ -49,12 +49,12 @@ do $$begin
  exception when insufficient_privilege then null; end;
 end$$;
 update public.os_tasks set status='doing' where id=:'task';
-do $begin
+do $$begin
  begin
   update public.os_tasks set status='submitted',evidence='without checklist' where id=current_setting('os.test.task')::uuid;
   raise exception 'test: unchecked SOP accepted';
  exception when others then if sqlerrm<>'SOP steps incomplete' then raise; end if; end;
-end$;
+end$$;
 update public.os_tasks set checked_steps=array[1] where id=:'task';
 update public.os_tasks set status='submitted',evidence='verified result' where id=:'task';
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',true);
@@ -73,7 +73,7 @@ select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002'
 do $$begin if exists(select 1 from public.os_tasks) then raise exception 'revoked member retained access'; end if; end$$;
 -- Import must be transactional and idempotent and scope all records to the caller.
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
-do $
+do $$
 declare first_id uuid; second_id uuid; imported jsonb := '{"format":1,"import_key":"fixture","organisation":"Imported test","goals":[{"key":"g","title":"Goal","metric":"Result"}],"projects":[{"key":"p","goal_key":"g","title":"Project","outcome":"Outcome"}],"sops":[{"key":"s","title":"SOP","pole":"Sales","steps":"Step"}],"tasks":[{"project_key":"p","sop_key":"s","title":"Task","pole":"Sales","expected":"Proof","priority":"P1"}],"receivables":[{"label":"Test","amount_cents":100}],"decisions":[]}'::jsonb;
 begin
  first_id:=public.os_import_plan(imported);
@@ -86,6 +86,13 @@ begin
   raise exception 'test: invalid project import accepted';
  exception when others then if sqlerrm<>'unknown project key' then raise; end if; end;
  if exists(select 1 from public.os_imports where import_key='invalid') then raise exception 'invalid import persisted'; end if;
-end$;
+end$$;
+-- Verify recurring tasks do not duplicate on repeated generation and remain scoped.
+insert into public.os_routines(org_id,title,expected,pole,assignee_id,frequency,next_due)
+values (:'org','Daily fixture','Proof','Direction générale','00000000-0000-0000-0000-000000000001','daily',(now() at time zone 'Europe/Paris')::date);
+do $$begin
+ if public.os_materialize_routines(current_setting('os.test.org')::uuid)<>1 then raise exception 'missing recurrence'; end if;
+ if public.os_materialize_routines(current_setting('os.test.org')::uuid)<>0 then raise exception 'duplicate recurrence'; end if;
+end$$;
 reset role;
 rollback;
