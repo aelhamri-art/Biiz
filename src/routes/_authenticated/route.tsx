@@ -5,7 +5,12 @@ export const Route = createFileRoute("/_authenticated")({
   ssr: false,
   beforeLoad: async ({ location }) => {
     const { data, error } = await supabase.auth.getUser();
-    if (error || !data.user) throw redirect({ to: location.pathname.startsWith("/sales") ? "/sales/auth" : "/auth" });
+    if (error || !data.user) {
+      if (location.pathname === "/os" && typeof window !== "undefined") {
+        try { sessionStorage.setItem("biiz:next", "/os"); } catch { /* storage unavailable */ }
+      }
+      throw redirect({ to: location.pathname.startsWith("/sales") ? "/sales/auth" : "/auth" });
+    }
     return { user: data.user };
   },
   component: () => <Outlet />,
