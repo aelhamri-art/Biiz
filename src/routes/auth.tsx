@@ -35,6 +35,7 @@ function AuthPage() {
       let next: string | null = null;
       try { next = sessionStorage.getItem("biiz:next"); sessionStorage.removeItem("biiz:next"); } catch { /* ignore */ }
       if (next === "/hadal-marketing") navigate({ to: "/hadal-marketing" });
+      else if (next === "/os") navigate({ to: "/os" });
       else navigate({ to: "/app" });
     };
     supabase.auth.getSession().then(({ data }) => {
