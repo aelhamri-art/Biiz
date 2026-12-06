@@ -1,0 +1,2 @@
+-- Superseded by the versioned migration drizzle/migrations/0013_biiz_os_core.sql.
+-- Do not apply a second copy of the schema.

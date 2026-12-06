@@ -6,9 +6,9 @@ import { DEFAULT_PLAYBOOK, mergePlaybook } from "@/lib/sales";
 afterEach(cleanup);
 
 function teamCard() {
-  const original = DEFAULT_PLAYBOOK.find((card) => card.slug === "uber-eats");
+  const original = DEFAULT_PLAYBOOK.find((card) => card.slug === "livraison-deja");
   if (!original) throw new Error("Missing baseline card");
-  const card = mergePlaybook([{ ...original, goal: "Comprendre le canal direct", next_question: "Comment commande-t-on chez vous ?", listen: "Le canal réellement utilisé" }]).find((item) => item.slug === "uber-eats");
+  const card = mergePlaybook([{ ...original, goal: "Comprendre le canal direct", next_question: "Comment commande-t-on chez vous ?", listen: "Le canal réellement utilisé" }]).find((item) => item.slug === "livraison-deja");
   if (!card) throw new Error("Missing merged card");
   return card;
 }

@@ -15,6 +15,7 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as HadalMarketingRouteImport } from './routes/hadal-marketing'
 import { Route as AuthenticatedAppRouteImport } from './routes/_authenticated/app'
 import { Route as AuthenticatedDataRouteImport } from './routes/_authenticated/data'
+import { Route as AuthenticatedOsRouteImport } from './routes/_authenticated/os'
 import { Route as AuthenticatedSalesRouteImport } from './routes/_authenticated/sales'
 import { Route as RCodeRouteImport } from './routes/r.$code'
 import { Route as SalesAuthRouteImport } from './routes/sales_.auth'
@@ -49,6 +50,11 @@ const AuthenticatedAppRoute = AuthenticatedAppRouteImport.update({
 const AuthenticatedDataRoute = AuthenticatedDataRouteImport.update({
   id: '/data',
   path: '/data',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedOsRoute = AuthenticatedOsRouteImport.update({
+  id: '/os',
+  path: '/os',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedSalesRoute = AuthenticatedSalesRouteImport.update({
@@ -88,6 +94,7 @@ export interface FileRoutesByFullPath {
   '/hadal-marketing': typeof HadalMarketingRoute
   '/app': typeof AuthenticatedAppRoute
   '/data': typeof AuthenticatedDataRoute
+  '/os': typeof AuthenticatedOsRoute
   '/sales': typeof AuthenticatedSalesRoute
   '/r/$code': typeof RCodeRoute
   '/sales/auth': typeof SalesAuthRoute
@@ -101,6 +108,7 @@ export interface FileRoutesByTo {
   '/hadal-marketing': typeof HadalMarketingRoute
   '/app': typeof AuthenticatedAppRoute
   '/data': typeof AuthenticatedDataRoute
+  '/os': typeof AuthenticatedOsRoute
   '/sales': typeof AuthenticatedSalesRoute
   '/r/$code': typeof RCodeRoute
   '/sales/auth': typeof SalesAuthRoute
@@ -116,6 +124,7 @@ export interface FileRoutesById {
   '/hadal-marketing': typeof HadalMarketingRoute
   '/_authenticated/app': typeof AuthenticatedAppRoute
   '/_authenticated/data': typeof AuthenticatedDataRoute
+  '/_authenticated/os': typeof AuthenticatedOsRoute
   '/_authenticated/sales': typeof AuthenticatedSalesRoute
   '/r/$code': typeof RCodeRoute
   '/sales_/auth': typeof SalesAuthRoute
@@ -131,6 +140,7 @@ export interface FileRouteTypes {
     | '/hadal-marketing'
     | '/app'
     | '/data'
+    | '/os'
     | '/sales'
     | '/r/$code'
     | '/sales/auth'
@@ -144,6 +154,7 @@ export interface FileRouteTypes {
     | '/hadal-marketing'
     | '/app'
     | '/data'
+    | '/os'
     | '/sales'
     | '/r/$code'
     | '/sales/auth'
@@ -158,6 +169,7 @@ export interface FileRouteTypes {
     | '/hadal-marketing'
     | '/_authenticated/app'
     | '/_authenticated/data'
+    | '/_authenticated/os'
     | '/_authenticated/sales'
     | '/r/$code'
     | '/sales_/auth'
@@ -222,6 +234,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDataRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/os': {
+      id: '/_authenticated/os'
+      path: '/os'
+      fullPath: '/os'
+      preLoaderRoute: typeof AuthenticatedOsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/sales': {
       id: '/_authenticated/sales'
       path: '/sales'
@@ -270,12 +289,14 @@ declare module '@tanstack/react-router' {
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAppRoute: typeof AuthenticatedAppRoute
   AuthenticatedDataRoute: typeof AuthenticatedDataRoute
+  AuthenticatedOsRoute: typeof AuthenticatedOsRoute
   AuthenticatedSalesRoute: typeof AuthenticatedSalesRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAppRoute: AuthenticatedAppRoute,
   AuthenticatedDataRoute: AuthenticatedDataRoute,
+  AuthenticatedOsRoute: AuthenticatedOsRoute,
   AuthenticatedSalesRoute: AuthenticatedSalesRoute,
 }
 
