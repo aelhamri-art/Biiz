@@ -336,7 +336,7 @@ export function buildCustomers(all: BiEvent[], p: Period): CustomerRow[] {
       id, firstAt, lastAt, bookings: rows.length, bookedRevenue: bookedRevenue.value, realizedRevenue: completeRevenue.value,
       capabilities, noShows: activeNoShows(own).length,
       cancellations: own.filter((e) => CANCEL_EVENTS.has(e.event_name)).length,
-      source: rows.find((e) => e.utm_source)?.utm_source ?? null,
+      source: rows.find((e) => isAttributableSource(e.utm_source))?.utm_source ?? null,
       status,
     };
   }).sort((a, b) => time({ occurred_at: b.lastAt } as BiEvent) - time({ occurred_at: a.lastAt } as BiEvent));
@@ -377,10 +377,16 @@ export function explore(all: BiEvent[], p: Period, metric: MetricId, dimension: 
   return { filtered, current, rows, total: computeMetric(filtered, p, metric, spend), previous: computeMetric(filtered, previous, metric, spend), previousPeriod: previous };
 }
 
+/** Technical pipeline labels are not marketing acquisition sources. */
+export function isAttributableSource(source: string | null | undefined): boolean {
+  const clean = source?.trim();
+  return !!clean && !["ALPHA_NATIVE", "UNKNOWN", "UNATTRIBUTED", "NOT_SET"].includes(clean.toUpperCase());
+}
+
 export function dataHealth(events: BiEvent[], rejected: number) {
   const bookings = uniqueBookings(events.filter((e) => BOOKING_EVENTS.has(e.event_name)));
   const noCustomer = bookings.filter((e) => !e.customer_external_id).length;
-  const noSource = bookings.filter((e) => !e.utm_source).length;
+  const noSource = bookings.filter((e) => !isAttributableSource(e.utm_source)).length;
   const seen = new Map<string, number>();
   for (const e of events.filter((x) => BOOKING_EVENTS.has(x.event_name) && x.booking_external_id)) seen.set(e.booking_external_id!, (seen.get(e.booking_external_id!) ?? 0) + 1);
   const duplicates = [...seen.values()].filter((n) => n > 1).reduce((s, n) => s + n - 1, 0);
@@ -399,7 +405,7 @@ export function smartInsights(events: BiEvent[], p: Period): Insight[] {
   const health = dataHealth(events, 0);
   if (health.noSource > 0) out.push({ kind: "ACTION", text: `Renseigner la source sur ${health.noSource} réservations pour fiabiliser l’acquisition.` });
   const bySource = new Map<string, number>();
-  for (const e of uniqueBookings(events.filter((x) => inPeriod(x, p) && BOOKING_EVENTS.has(x.event_name)))) if (e.utm_source) bySource.set(e.utm_source, (bySource.get(e.utm_source) ?? 0) + 1);
+  for (const e of uniqueBookings(events.filter((x) => inPeriod(x, p) && BOOKING_EVENTS.has(x.event_name)))) if (isAttributableSource(e.utm_source)) bySource.set(e.utm_source!, (bySource.get(e.utm_source!) ?? 0) + 1);
   const eligible = [...bySource.entries()].filter(([, n]) => n >= 5).sort((a, b) => b[1] - a[1]);
   if (eligible.length >= 2) out.push({ kind: "ASSOCIATION", text: `${eligible[0]![0]} compte le plus de réservations parmi les sources avec au moins 5 réservations. Cela ne démontre pas un effet causal.` });
   return out;
