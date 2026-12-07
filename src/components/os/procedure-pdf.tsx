@@ -3,26 +3,54 @@ import { useQuery } from "@tanstack/react-query";
 import { FileText, Download, Printer, ExternalLink } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
-const filename = "tech-001-v1.pdf";
 const displayName = "AXIUM_SOP-TECH-001_Initialisation_projet.pdf";
-const bucket = supabase.storage.from("os-procedure-pdfs");
+// Temporary private fallback while the dedicated bucket migration is unavailable.
+// Keep the payload under the existing organization / pole RLS. No public asset.
+export const PDF_RECORD_PREFIX = "AXIUM-PDF-TECH001-V1:";
+const pdfPole = "Product & Innovation";
+const chunkSize = 16000;
+const maxBytes = 256 * 1024;
+type PdfChunk = { title:string; steps:string };
+async function digest(bytes: Uint8Array<ArrayBuffer>) {
+  return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),b=>b.toString(16).padStart(2,"0")).join("");
+}
+async function loadPdf(orgId:string):Promise<Uint8Array<ArrayBuffer>|null> {
+  const {data,error}=await supabase.from("os_sops").select("title,steps").eq("org_id",orgId).eq("version",1).eq("pole",pdfPole).like("title",PDF_RECORD_PREFIX+"%").order("title");
+  if(error)throw error;
+  const rows=(data??[]) as PdfChunk[];
+  if(!rows.length)return null;
+  const chunks=rows.map(row=>JSON.parse(row.steps) as {index:number;total:number;sha256:string;data:string});
+  const first=chunks[0];
+  if(first.total!==chunks.length||chunks.some((x,i)=>x.index!==i||x.total!==first.total||x.sha256!==first.sha256||typeof x.data!=="string"))throw new Error("Document incomplet ou corrompu.");
+  const binary=atob(chunks.map(x=>x.data).join(""));
+  if(binary.length>maxBytes||!binary.startsWith("%PDF-"))throw new Error("Document PDF invalide.");
+  const bytes=new Uint8Array(binary.length);
+  for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+  if(await digest(bytes)!==first.sha256)throw new Error("Contrôle d’intégrité du PDF échoué.");
+  return bytes;
+}
 const action = "inline-flex items-center gap-2 rounded-xl border border-white/20 px-3 py-2.5 text-sm disabled:opacity-50";
 
 export function ProcedurePdf({ orgId, owner }: {orgId:string; owner:boolean}) {
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState("");
-  const path = orgId + "/" + filename;
-  const availability = useQuery({queryKey:["os-procedure-pdf",orgId],queryFn:async()=>{
-    const {data,error} = await bucket.list(orgId,{search:filename});
-    if(error) throw error;
-    return (data ?? []).some(f=>f.name===filename);
-  }});
+  const availability = useQuery({queryKey:["os-procedure-pdf",orgId],queryFn:async()=>Boolean(await loadPdf(orgId))});
   async function upload(file: File) {
     setBusy(true);setError("");
     try {
-      if(file.size>5*1024*1024 || await file.slice(0,5).text()!=="%PDF-") throw new Error("Sélectionnez le PDF original, 5 Mo maximum.");
-      const {error}=await bucket.upload(path,file,{contentType:"application/pdf",upsert:false});
+      if(!owner)throw new Error("Seul le propriétaire peut publier ce modèle.");
+      if(file.size>maxBytes || await file.slice(0,5).text()!=="%PDF-") throw new Error("Sélectionnez le PDF original, 256 Ko maximum.");
+      const bytes=new Uint8Array(await file.arrayBuffer());
+      const sha256=await digest(bytes);
+      let binary="";
+      for(let i=0;i<bytes.length;i++)binary+=String.fromCharCode(bytes[i]);
+      const encoded=btoa(binary);
+      const total=Math.ceil(encoded.length/chunkSize);
+      const records=Array.from({length:total},(_,index)=>({org_id:orgId,pole:pdfPole,version:1,title:PDF_RECORD_PREFIX+String(index).padStart(4,"0"),steps:JSON.stringify({index,total,sha256,data:encoded.slice(index*chunkSize,(index+1)*chunkSize)})}));
+      // One atomic request; existing unique key prevents overwriting v1.
+      const {error}=await supabase.from("os_sops").insert(records);
       if(error)throw error;
+      if(!await loadPdf(orgId))throw new Error("Le PDF n’a pas pu être vérifié après import.");
       await availability.refetch();
     } catch(e) {setError(String((e as {message?:string})?.message ?? "Import impossible."));}
     finally {setBusy(false);}
@@ -33,8 +61,8 @@ export function ProcedurePdf({ orgId, owner }: {orgId:string; owner:boolean}) {
     if(tab)tab.opener=null;
     setBusy(true);setError("");
     try{
-      const {data,error}=await bucket.download(path);
-      if(error||!data)throw error??new Error("PDF indisponible.");
+      const data=await loadPdf(orgId);
+      if(!data)throw new Error("PDF indisponible.");
       const url=URL.createObjectURL(new Blob([data],{type:"application/pdf"}));
       if(mode==="download"){
         const a=document.createElement("a");a.href=url;a.download=displayName;document.body.appendChild(a);a.click();a.remove();

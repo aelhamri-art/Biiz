@@ -1,4 +1,4 @@
-import { ProcedurePdf } from "./procedure-pdf";
+import { ProcedurePdf, PDF_RECORD_PREFIX } from "./procedure-pdf";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { askOs } from "@/lib/os-assistant.functions";
 import { VisualCockpit, CockpitDemo } from "./visual-cockpit";
@@ -39,7 +39,7 @@ function exportJson(name:string,value:unknown){const url=URL.createObjectURL(new
 async function rows<T>(table: string, org?: string): Promise<T[]> {
   const result:T[]=[];
   for(let offset=0;;offset+=500){
-    const q=db.from(table).select("*");
+    const q=table==="os_sops"?db.from(table).select("*").not("title","like",PDF_RECORD_PREFIX+"%"):db.from(table).select("*");
     const {data,error}=await (org?q.eq("org_id",org):q).order("created_at",{ascending:false}).order(table==="os_members"?"user_id":"id").range(offset,offset+499);
     if(error)throw error;
     result.push(...((data??[]) as T[]));
