@@ -26,6 +26,7 @@ export function DashboardPanel({ wsId, m }: { wsId: string; m: MarketingData }) 
         <div className="rounded-md border bg-card px-3 py-2"><p className="text-[11px] text-muted-foreground">Diffusions</p><p className="text-xl font-semibold">{m.dists.data?.length ?? 0}</p></div>
       </div>
       <KpiStrip r={total} />
+      <p className="text-xs text-muted-foreground">Indicateurs de ce bandeau issus du suivi Marketing historique (liens, événements publics et saisies Ads), distinct de BIIZ Data. Un zéro ici n'est pas une preuve d'absence de réservations ou d'encaissements métier.</p>
       <LaunchSopPanel m={m} />
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="rounded-lg border bg-card p-4">
