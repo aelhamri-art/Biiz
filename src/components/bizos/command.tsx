@@ -17,7 +17,7 @@ import { useState, type ReactNode } from "react";
 import type { Org, Snapshot } from "@/lib/bizos";
 import { STATUS_COLOR, Dot } from "./primitives";
 
-export type View = "bridge" | "flow" | "crew" | "procedures" | "portfolio";
+export type View = "bridge" | "flow" | "crew" | "procedures" | "loukas" | "portfolio";
 export type PaletteAction =
   | { type: "capture"; text: string }
   | { type: "mission"; text: string }
@@ -196,6 +196,17 @@ export function Palette({
                     Procédures
                   </Row>
                 </Command.Item>
+                {s?.owner && (
+                  <Command.Item
+                    value="loukas projet client site app web automatisation développement mise en ligne"
+                    onSelect={() => run({ type: "view", view: "loukas" })}
+                    className={item}
+                  >
+                    <Row icon={<Sparkles size={16} />} hint="5">
+                      Loukas · projet client
+                    </Row>
+                  </Command.Item>
+                )}
                 {s && (
                   <Command.Item
                     value="trier captures inbox"

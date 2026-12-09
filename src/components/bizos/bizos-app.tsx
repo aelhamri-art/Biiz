@@ -26,6 +26,7 @@ import {
 } from "./panels";
 import { Palette, type PaletteAction, type View } from "./command";
 import { ErrorLine, Label, Modal, errorText } from "./primitives";
+import { LoukasStudio, type LoukasAi } from "./loukas";
 
 export type Advisor = (
   orgId: string,
@@ -44,8 +45,11 @@ export function BizOsApp({
   advisor,
   consoleHref,
   homeHref,
+  loukas,
 }: {
   backend: Backend;
+  /** Loukas generations (live only); the demo opens the example build without AI. */
+  loukas?: LoukasAi | undefined;
   banner?: ReactNode;
   advisor?: Advisor | undefined;
   consoleHref?: string | undefined;
@@ -87,9 +91,10 @@ export function BizOsApp({
         "2": "flow",
         "3": "crew",
         "4": "procedures",
+        "5": "loukas",
       };
       const next = views[e.key];
-      if (next && (next !== "crew" || owner)) {
+      if (next && ((next !== "crew" && next !== "loukas") || owner)) {
         if (inPortfolio && os.org) os.select(os.org.id);
         setView(next);
       }
@@ -138,6 +143,7 @@ export function BizOsApp({
     { id: "flow", label: "Flux", icon: <Briefcase size={16} />, show: true },
     { id: "crew", label: "Équipage", icon: <Users size={16} />, show: owner },
     { id: "procedures", label: "Procédures", icon: <BookOpen size={16} />, show: true },
+    { id: "loukas", label: "Loukas", icon: <Sparkles size={16} />, show: owner },
   ];
   const pending = s?.inbox.filter((i) => !i.processed).length ?? 0;
 
@@ -324,6 +330,15 @@ export function BizOsApp({
             {view === "flow" && <Flow s={s} onOpen={setMission} />}
             {view === "crew" && owner && <Crew s={s} onOpen={setMission} />}
             {view === "procedures" && <Procedures s={s} />}
+            {view === "loukas" && owner && (
+              <LoukasStudio
+                s={s}
+                backend={backend}
+                ai={loukas}
+                onOpenMission={setMission}
+                onChanged={os.refresh}
+              />
+            )}
           </div>
         )}
         {os.snapshot.isFetching && s && (

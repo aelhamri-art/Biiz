@@ -36,6 +36,18 @@
 
 On ajoute `&s=<écran>` pour ouvrir un sous-écran précis, et `&w=<projet>` pour un projet précis. Aujourd'hui s'en sert pour ouvrir l'endroit exact d'une action.
 
+## Loukas : du brief à la mise en ligne (Piloter)
+
+Loukas est le directeur de projets tech de BIIZ, réservé au propriétaire de l'activité. Un projet client suit cinq étapes, chacune débloquée par une preuve :
+
+1. **Cadrage** : à partir du brief en texte libre, Loukas rédige la promesse, les utilisateurs, les fonctionnalités par priorité, la stack, les jalons en jours ouvrés, les critères de recette et les risques.
+2. **Maquette** : maquette cliquable de l'écran principal, en aperçu bureau ou mobile, isolée (aucun appel réseau), téléchargeable et redessinable sur consigne.
+3. **Construction** : en un clic, la procédure de livraison (SOP imprimable), le projet et ses missions datées sont créés dans Piloter ; la recette n'ouvre que lorsque les missions de construction sont validées avec preuve.
+4. **Recette** : chaque critère se coche devant le client.
+5. **En ligne** : check-list de mise en ligne selon le type (site, web app, app, automatisation) et adresse HTTPS de production obligatoires ; aperçu du site en production.
+
+Loukas propose et prépare ; il ne déploie rien lui-même. Chaque génération compte dans la limite du jour (8).
+
 ## Rôles
 
 | Rôle | Ce qu'il voit |

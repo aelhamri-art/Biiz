@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { askOs } from "@/lib/os-assistant.functions";
+import { loukasPlan, loukasPrototype } from "@/lib/loukas.functions";
 import { BizOsApp } from "@/components/bizos/bizos-app";
 import { liveBackend } from "@/components/bizos/backend";
 import { MaximusOrb } from "@/components/biiz/maximus-orb";
@@ -28,6 +29,10 @@ function BizOsRoute() {
         consoleHref="/os/console"
         homeHref="/aujourdhui"
         advisor={(orgId, question) => askOs({ data: { orgId, question, consent: true } })}
+        loukas={{
+          plan: (data) => loukasPlan({ data }),
+          prototype: (data) => loukasPrototype({ data }),
+        }}
       />
       <MaximusOrb userId={user.id} />
     </>

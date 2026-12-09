@@ -23,6 +23,8 @@ import {
   type Sop,
   type Win,
 } from "@/lib/bizos";
+import type { Build, BuildKind, PlannedMission, Spec } from "@/lib/loukas";
+import { demoBuilds } from "./loukas-demo";
 
 export type MissionInput = {
   title: string;
@@ -66,7 +68,29 @@ export interface Backend {
   ): Promise<void>;
   recordDecision(orgId: string, title: string, rationale: string): Promise<void>;
   triage(item: InboxItem, action: TriageAction): Promise<void>;
+  /** Loukas client builds (owner only). Throws "loukas_missing" when the table is not installed. */
+  listBuilds(orgId: string): Promise<Build[]>;
+  createBuild(orgId: string, input: BuildInput): Promise<string>;
+  updateBuild(b: Build, patch: BuildPatch): Promise<void>;
+  /** Creates the SOP, the project and its missions, then moves the build to construction. */
+  launchBuild(
+    b: Build,
+    spec: Spec,
+    sop: { title: string; steps: string },
+    missions: PlannedMission[],
+  ): Promise<void>;
+  deleteBuild(b: Build): Promise<void>;
 }
+export type BuildInput = {
+  title: string;
+  client: string;
+  kind: BuildKind;
+  brief: string;
+  spec: Spec;
+};
+export type BuildPatch = Partial<
+  Pick<Build, "spec" | "prototype_html" | "stage" | "checks" | "live_url" | "title" | "client">
+>;
 
 const PDF_RECORD_PREFIX = "AXIUM-PDF-TECH001-V1:";
 
@@ -173,6 +197,92 @@ export function liveBackend(client: SupabaseClient, userId: string): Backend {
         .update({ processed: true })
         .eq("org_id", item.org_id)
         .eq("id", item.id);
+      if (error) fail(error);
+    },
+    async listBuilds(orgId) {
+      const { data, error } = await client
+        .from("os_builds")
+        .select("*")
+        .eq("org_id", orgId)
+        .order("created_at", { ascending: false })
+        .limit(200);
+      if (error) {
+        if (/os_builds|schema cache|does not exist/i.test(error.message ?? ""))
+          throw new Error("loukas_missing");
+        fail(error);
+      }
+      return (data ?? []) as Build[];
+    },
+    async createBuild(orgId, input) {
+      const { data, error } = await client
+        .from("os_builds")
+        .insert({ org_id: orgId, ...input })
+        .select("id")
+        .single();
+      if (error) fail(error);
+      return (data as { id: string }).id;
+    },
+    async updateBuild(b, patch) {
+      const { error } = await client
+        .from("os_builds")
+        .update({ ...patch, updated_at: new Date().toISOString() })
+        .eq("org_id", b.org_id)
+        .eq("id", b.id);
+      if (error) fail(error);
+    },
+    async launchBuild(b, spec, sop, missions) {
+      const one = async (table: string, values: Record<string, unknown>) => {
+        const { data, error } = await client.from(table).insert(values).select("id").single();
+        if (error) fail(error);
+        return (data as { id: string }).id;
+      };
+      const sopId =
+        b.sop_id ??
+        (await one("os_sops", {
+          org_id: b.org_id,
+          title: sop.title,
+          pole: "Delivery",
+          version: 1,
+          steps: sop.steps,
+        }));
+      const projectId =
+        b.project_id ??
+        (await one("os_projects", {
+          org_id: b.org_id,
+          title: spec.title,
+          outcome: spec.pitch,
+          due_on: missions[missions.length - 1]?.due_on ?? null,
+        }));
+      // Record the links first so a retry never duplicates the project or the SOP.
+      const { error: linkError } = await client
+        .from("os_builds")
+        .update({ project_id: projectId, sop_id: sopId, updated_at: new Date().toISOString() })
+        .eq("org_id", b.org_id)
+        .eq("id", b.id);
+      if (linkError) fail(linkError);
+      const { error } = await client.from("os_tasks").insert(
+        missions.map((m) => ({
+          org_id: b.org_id,
+          ...m,
+          assignee_id: userId,
+          project_id: projectId,
+          sop_id: sopId,
+        })),
+      );
+      if (error) fail(error);
+      const { error: stageError } = await client
+        .from("os_builds")
+        .update({ stage: "construction", updated_at: new Date().toISOString() })
+        .eq("org_id", b.org_id)
+        .eq("id", b.id);
+      if (stageError) fail(stageError);
+    },
+    async deleteBuild(b) {
+      const { error } = await client
+        .from("os_builds")
+        .delete()
+        .eq("org_id", b.org_id)
+        .eq("id", b.id);
       if (error) fail(error);
     },
   };
@@ -514,6 +624,7 @@ export function demoBackend(): Backend {
     },
   ];
   const wait = () => new Promise((r) => setTimeout(r, 120));
+  const builds: Build[] = demoBuilds("org-nova", at);
   const byOrg = <T extends { org_id: string }>(list: T[], id: string) =>
     list.filter((x) => x.org_id === id);
   const findTask = (id: string) => tasks.find((x) => x.id === id);
@@ -641,6 +752,75 @@ export function demoBackend(): Backend {
         });
       const row = inbox.find((x) => x.id === item.id);
       if (row) row.processed = true;
+    },
+    async listBuilds(orgId) {
+      await wait();
+      return builds.filter((b) => b.org_id === orgId).map((b) => ({ ...b, checks: [...b.checks] }));
+    },
+    async createBuild(orgId, input) {
+      await wait();
+      const id = uid("b");
+      const now = new Date().toISOString();
+      builds.unshift({
+        id,
+        org_id: orgId,
+        ...input,
+        prototype_html: null,
+        stage: "cadrage",
+        checks: [],
+        live_url: null,
+        project_id: null,
+        sop_id: null,
+        created_at: now,
+        updated_at: now,
+      });
+      return id;
+    },
+    async updateBuild(b, patch) {
+      await wait();
+      const row = builds.find((x) => x.id === b.id);
+      if (!row) throw new Error("Projet introuvable.");
+      Object.assign(row, patch, { updated_at: new Date().toISOString() });
+    },
+    async launchBuild(b, spec, sop, missions) {
+      await wait();
+      const row = builds.find((x) => x.id === b.id);
+      if (!row) throw new Error("Projet introuvable.");
+      const sopId = row.sop_id ?? uid("s");
+      if (!row.sop_id)
+        sops.unshift({
+          id: sopId,
+          org_id: b.org_id,
+          title: sop.title,
+          pole: "Delivery",
+          version: 1,
+          steps: sop.steps,
+          created_at: new Date().toISOString(),
+        });
+      const projectId = row.project_id ?? uid("p");
+      if (!row.project_id)
+        projects.unshift({
+          id: projectId,
+          org_id: b.org_id,
+          title: spec.title,
+          outcome: spec.pitch,
+          goal_id: null,
+          due_on: missions[missions.length - 1]?.due_on ?? null,
+          created_at: new Date().toISOString(),
+        });
+      for (const m of [...missions].reverse())
+        newTask(b.org_id, { ...m, assignee_id: me, project_id: projectId, sop_id: sopId });
+      Object.assign(row, {
+        project_id: projectId,
+        sop_id: sopId,
+        stage: "construction",
+        updated_at: new Date().toISOString(),
+      });
+    },
+    async deleteBuild(b) {
+      await wait();
+      const i = builds.findIndex((x) => x.id === b.id);
+      if (i >= 0) builds.splice(i, 1);
     },
   };
 }
