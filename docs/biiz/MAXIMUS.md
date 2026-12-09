@@ -17,41 +17,15 @@
 - **Pas d'invention.** Le prompt impose de dire « je ne sais pas » quand la donnée manque et interdit de prétendre avoir agi.
 - **Jamais sur des données fictives.** La démo désactive Maximus.
 
-## Limite connue : le plafond est côté navigateur
+## Plafond serveur (migration 0016, appliquée le 9 décembre 2026)
 
-Le plafond quotidien est compté dans `localStorage`. Il empêche la surconsommation par usage normal, pas par un utilisateur qui viderait son stockage ou appellerait la fonction serveur directement.
+- `public.maximus_usage` : un compteur par personne, par jour (heure de Paris) et par type (`brief`, `ask`). RLS : chacun ne lit que ses compteurs ; aucune écriture directe.
+- `public.maximus_consume(p_kind, p_max)` : security definer, incrémente atomiquement et lève `maximus_daily_cap` au-delà du plafond (borné à 50 quoi qu'on passe). Exécutable par `authenticated` uniquement.
+- `askMaximus` l'appelle **avant** la passerelle IA : 2 briefings (1 + 1 actualisation) et 20 questions par personne et par jour. Si le compteur est indisponible, Maximus refuse plutôt que de dépenser sans compter.
+- Le compteur dans le navigateur reste, uniquement pour éviter des appels inutiles.
 
-Coût à prévoir : 1 briefing par personne active et par jour, plus les questions.
+Application : la SQL a été exécutée telle quelle par l'agent Lovable, hors outil de migration, parce que cet outil aurait aussi appliqué 0014 et 0015 (toujours en attente, voir ci-dessous). Le fichier est idempotent : le rejouer est sans effet.
 
-## Migration proposée (non appliquée)
+## Point ouvert : migrations 0014 et 0015 non appliquées
 
-À appliquer seulement avec l'accord du fondateur. Elle est purement additive.
-
-```sql
-create table public.maximus_usage (
-  user_id uuid not null references auth.users(id) on delete cascade,
-  day date not null,
-  kind text not null check (kind in ('brief','ask')),
-  count int not null default 0,
-  primary key (user_id, day, kind)
-);
-alter table public.maximus_usage enable row level security;
-create policy "own usage read" on public.maximus_usage for select using (user_id = auth.uid());
-
--- Incrémente et refuse au-delà du plafond, atomiquement.
-create or replace function public.maximus_consume(p_kind text, p_max int)
-returns int language plpgsql security definer set search_path = public as $$
-declare n int;
-begin
-  insert into maximus_usage(user_id, day, kind, count)
-  values (auth.uid(), (now() at time zone 'Europe/Paris')::date, p_kind, 1)
-  on conflict (user_id, day, kind) do update set count = maximus_usage.count + 1
-  returning count into n;
-  if n > p_max then raise exception 'maximus_daily_cap'; end if;
-  return n;
-end $$;
-revoke all on function public.maximus_consume(text,int) from public;
-grant execute on function public.maximus_consume(text,int) to authenticated;
-```
-
-Une fois appliquée, `askMaximus` appelle `maximus_consume` avant la passerelle IA, et le cache du briefing peut passer en base pour être partagé entre appareils.
+Elles sont dans le dépôt mais pas en base : `os_apply_probe` (0014, une sonde sans usage) et le bucket `os-procedure-pdfs` (0015, PDF de procédure imprimables de la console). La fonction PDF de la console ne peut donc pas fonctionner en production tant que 0015 n'est pas appliquée.

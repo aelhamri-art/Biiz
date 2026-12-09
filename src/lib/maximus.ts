@@ -46,7 +46,7 @@ export function maximusSystemPrompt(mode: "brief" | "ask"): string {
 }
 
 // ─── Daily cap, enforced in the browser per person and per day ────────────────
-// A strict server-side quota needs a dedicated table (see docs/biiz/MAXIMUS.md).
+// The browser cap only spares calls; the server cap (maximus_consume) is the real limit.
 type Store = Pick<Storage, "getItem" | "setItem">;
 const key = (kind: string, userId: string, day: string) => `maximus:${kind}:${userId}:${day}`;
 
@@ -125,4 +125,19 @@ export function parseBrief(text: string): {
     else rest.push(l);
   }
   return { state, blocking, priorities: priorities.slice(0, 3), rest };
+}
+
+// ─── Strict server quota (maximus_consume RPC, migration 0016) ────────────────
+export const MAXIMUS_CAP_MESSAGE = "Limite du jour atteinte pour Maximus. Reviens demain.";
+export const serverCap = (mode: "brief" | "ask") =>
+  mode === "brief"
+    ? MAXIMUS_LIMITS.briefsPerDay + MAXIMUS_LIMITS.briefRefreshesPerDay
+    : MAXIMUS_LIMITS.asksPerDay;
+/** "ok": go on. "cap": refuse. "unavailable": refuse rather than spend without a counter. */
+export function quotaVerdict(
+  error: { code?: string | undefined; message?: string | undefined } | null,
+): "ok" | "cap" | "unavailable" {
+  if (!error) return "ok";
+  if ((error.message ?? "").includes("maximus_daily_cap")) return "cap";
+  return "unavailable";
 }

@@ -6,7 +6,14 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { availableSpaces, spacePulse, todayItems, SPACE_LABEL } from "@/lib/today";
 import { loadTodayRows } from "@/lib/today-data";
-import { MAXIMUS_LIMITS, maximusSystemPrompt, parisToday } from "@/lib/maximus";
+import {
+  MAXIMUS_CAP_MESSAGE,
+  MAXIMUS_LIMITS,
+  maximusSystemPrompt,
+  parisToday,
+  quotaVerdict,
+  serverCap,
+} from "@/lib/maximus";
 
 const Turn = z.object({
   role: z.enum(["user", "maximus"]),
@@ -78,6 +85,14 @@ export const askMaximus = createServerFn({ method: "POST" })
   .handler(async ({ data, context }): Promise<{ text: string; truncated: boolean; at: string }> => {
     const db = context.supabase as unknown as SupabaseClient;
     const userId = context.userId;
+    // Count before spending: atomic per person and per Paris day, refused past the cap.
+    const quota = await db.rpc("maximus_consume", {
+      p_kind: data.mode,
+      p_max: serverCap(data.mode),
+    });
+    const verdict = quotaVerdict(quota.error);
+    if (verdict === "cap") throw new Error(MAXIMUS_CAP_MESSAGE);
+    if (verdict === "unavailable") throw new Error("Maximus est momentanément indisponible.");
     const today = parisToday();
     const rows = await loadTodayRows(db, userId, today);
     const { json, truncated } = contextFor(rows, today);

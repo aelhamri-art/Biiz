@@ -10,9 +10,11 @@ import {
   consume,
   MAXIMUS_LIMITS,
   parseBrief,
+  quotaVerdict,
   readBrief,
   remaining,
   saveBrief,
+  serverCap,
 } from "@/lib/maximus";
 
 const ME = "u-me";
@@ -295,5 +297,15 @@ describe("Maximus", () => {
     saveBrief(s, ME, DAY, { text: "ok", at: "t", truncated: false });
     expect(readBrief(s, ME, DAY)?.text).toBe("ok");
     expect(readBrief(s, ME, "2026-12-10")).toBeNull();
+  });
+
+  it("refuses past the server cap and never spends without a counter", () => {
+    expect(quotaVerdict(null)).toBe("ok");
+    expect(quotaVerdict({ code: "P0001", message: "maximus_daily_cap" })).toBe("cap");
+    expect(quotaVerdict({ code: "PGRST202", message: "Could not find the function" })).toBe(
+      "unavailable",
+    );
+    expect(serverCap("brief")).toBe(2);
+    expect(serverCap("ask")).toBe(MAXIMUS_LIMITS.asksPerDay);
   });
 });
