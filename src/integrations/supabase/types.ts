@@ -1012,6 +1012,28 @@ export type Database = {
           },
         ]
       }
+      maximus_usage: {
+        Row: {
+          count: number
+          day: string
+          kind: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          count?: number
+          day: string
+          kind: string
+          user_id: string
+        }
+        Update: {
+          count?: number
+          day?: string
+          kind?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       os_audit: {
         Row: {
           actor_id: string
@@ -2453,6 +2475,10 @@ export type Database = {
           joined_at: string
           user_id: string
         }[]
+      }
+      maximus_consume: {
+        Args: { p_kind: string; p_max: number }
+        Returns: number
       }
       member_role: { Args: { _user: string; _ws: string }; Returns: string }
       os_claim_invites: { Args: Record<PropertyKey, never>; Returns: number }
