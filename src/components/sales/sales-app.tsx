@@ -143,7 +143,8 @@ export function SalesApp() {
               <z.icon className="size-4" />{z.label}
             </button>
           ))}
-          <button type="button" onClick={signOut} className="sales-nav-item mt-auto" aria-label="Se déconnecter de BIIZ Sales">
+          <a href="/aujourdhui" className="sales-nav-item mt-auto"><Sun className="size-4" />Aujourd'hui · Maximus</a>
+          <button type="button" onClick={signOut} className="sales-nav-item" aria-label="Se déconnecter de BIIZ Sales">
             <LogOut className="size-4" />Déconnexion
           </button>
         </nav>
@@ -155,7 +156,7 @@ export function SalesApp() {
       <header className="sales-header sticky top-0 z-20 border-b bg-background/90 backdrop-blur">
         <div className="sales-stripes h-1 lg:hidden" aria-hidden />
         <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3 lg:px-8">
-          <span className="lg:hidden"><BiizSalesLogo size={28} /></span><span className="hidden h-5 w-px bg-border sm:block lg:hidden" />
+          <a href="/aujourdhui" className="lg:hidden" aria-label="BIIZ — Aujourd'hui"><BiizSalesLogo size={28} /></a><span className="hidden h-5 w-px bg-border sm:block lg:hidden" />
           <div className="sales-header-title hidden sm:block"><p>BIIZ SALES OS</p><h1>{ZONES.find((z) => z.id === zone)?.label}</h1></div>
           <div className="ml-auto flex items-center gap-2">
             {ws.data && ws.data.length > 0 && (
@@ -914,7 +915,7 @@ function Performance({ s, wsId, refresh }: { s: S; wsId: string; refresh: () => 
           <h2 id="sales-vision-title">Vise la vie que tu veux.<br /><em>Construis-la ici.</em></h2>
           <p>La vision donne la direction. Tes actions réelles écrivent la suite, un appel après l’autre.</p>
           <div className="sales-vision-facts" aria-label="Résultats de la semaine"><span><strong>{week.calls}</strong> appels</span><span><strong>{week.r2Taken}</strong> R2 pris</span><span>cette semaine</span></div>
-          <Button className="sales-vision-coach" onClick={() => openDebrief("Vue d’ensemble de ma semaine", weekFacts)}><Mic />Débriefer ma semaine avec Aximus<ArrowUpRight /></Button>
+          <Button className="sales-vision-coach" onClick={() => openDebrief("Vue d’ensemble de ma semaine", weekFacts)}><Mic />Débriefer ma semaine avec Maximus<ArrowUpRight /></Button>
         </div>
         <p className="sales-vision-sign">DREAM BIG. TRACK REAL.</p>
       </section>
@@ -922,7 +923,7 @@ function Performance({ s, wsId, refresh }: { s: S; wsId: string; refresh: () => 
       <section className="sales-performance-section" aria-labelledby="sales-week-title">
         <header className="sales-performance-heading">
           <div><p className="sales-section-kicker">WEEK IN REVIEW</p><h2 id="sales-week-title">Cette semaine</h2><p>Aujourd’hui : {today.calls} appels · {today.useful} conversations utiles. Tes seules actions enregistrées.</p></div>
-          <Button variant="outline" size="sm" className="sales-debrief-button" onClick={() => openDebrief("Résultats de la semaine", weekFacts)}><Mic />Débrief Aximus</Button>
+          <Button variant="outline" size="sm" className="sales-debrief-button" onClick={() => openDebrief("Résultats de la semaine", weekFacts)}><Mic />Débrief Maximus</Button>
         </header>
         <div className="sales-performance-metrics">
           <PerformanceMetric label="Appels" value={week.calls} sub={low ? null : d("calls")} icon={PhoneCall} onCoach={() => openDebrief("Appels de la semaine", `${weekFacts} ${low ? "Comparaisons masquées par ton réglage" : d("calls")}.`)} />
@@ -938,7 +939,7 @@ function Performance({ s, wsId, refresh }: { s: S; wsId: string; refresh: () => 
           <TrendingUp className="sales-performance-heading-icon" />
         </header>
         <PerformancePulse activities={mine} calm={low} />
-        <footer className="sales-performance-panel-footer"><span>{mine.length ? "Chaque point correspond à une journée réelle." : "La courbe se dessinera avec tes appels enregistrés."}</span><Button variant="ghost" size="sm" className="sales-debrief-button" onClick={() => openDebrief("Pouls commercial sur sept jours", `${weekFacts} Le graphique compare les appels et les conversations utiles jour par jour sur les sept derniers jours.`)}><Mic />Lire ce graphique avec Aximus</Button></footer>
+        <footer className="sales-performance-panel-footer"><span>{mine.length ? "Chaque point correspond à une journée réelle." : "La courbe se dessinera avec tes appels enregistrés."}</span><Button variant="ghost" size="sm" className="sales-debrief-button" onClick={() => openDebrief("Pouls commercial sur sept jours", `${weekFacts} Le graphique compare les appels et les conversations utiles jour par jour sur les sept derniers jours.`)}><Mic />Lire ce graphique avec Maximus</Button></footer>
       </section>
 
       <section className="sales-performance-section" aria-labelledby="sales-skills-title">
@@ -950,7 +951,7 @@ function Performance({ s, wsId, refresh }: { s: S; wsId: string; refresh: () => 
           {skills.map((skill) => (
             <article key={skill.id} className="sales-skill-card">
               <SkillGauge value={skill.value} label={skill.label} detail={skill.detail} />
-              <AximusCardButton label={`Débriefer « ${skill.label} » avec Aximus`} onClick={() => openDebrief(skill.label, `${skill.label} : ${skill.value === null ? "non calculable" : `${skill.value} %`}. ${skill.detail}.`)} />
+              <AximusCardButton label={`Débriefer « ${skill.label} » avec Maximus`} onClick={() => openDebrief(skill.label, `${skill.label} : ${skill.value === null ? "non calculable" : `${skill.value} %`}. ${skill.detail}.`)} />
             </article>
           ))}
         </div>
@@ -960,7 +961,7 @@ function Performance({ s, wsId, refresh }: { s: S; wsId: string; refresh: () => 
         <section className="sales-performance-section" aria-labelledby="sales-quality-title">
           <header className="sales-performance-heading"><div><p className="sales-section-kicker">PROOF, NOT EGO</p><h2 id="sales-quality-title">Qualité constatée</h2><p>Des signaux mesurés, pas des récompenses artificielles.</p></div><Sparkles className="sales-performance-heading-icon" /></header>
           {badges.length === 0 ? <div className="sales-quality-empty"><BiizBee size={30} /><p>Les repères qualité apparaissent quand les données les démontrent réellement.</p><Button variant="ghost" size="sm" className="sales-debrief-button" onClick={() => openDebrief("Qualité constatée", `${weekFacts} Aucun badge qualité n’est actuellement justifié par les règles de mesure.`)}><Mic />Comprendre les critères</Button></div> : (
-            <ul className="sales-quality-grid">{badges.map((b) => <li key={b.id}><BiizBee size={28} /><div><p>{b.label}</p><span>{b.fact}</span></div><AximusCardButton label={`Débriefer « ${b.label} » avec Aximus`} onClick={() => openDebrief(b.label, `${b.label}. Fait mesuré : ${b.fact}.`)} /></li>)}</ul>
+            <ul className="sales-quality-grid">{badges.map((b) => <li key={b.id}><BiizBee size={28} /><div><p>{b.label}</p><span>{b.fact}</span></div><AximusCardButton label={`Débriefer « ${b.label} » avec Maximus`} onClick={() => openDebrief(b.label, `${b.label}. Fait mesuré : ${b.fact}.`)} /></li>)}</ul>
           )}
         </section>
       )}
@@ -994,7 +995,7 @@ function AximusCardButton({ label, onClick }: { label: string; onClick: () => vo
 function PerformanceMetric({ label, value, sub, icon: Icon, onCoach }: { label: string; value: number | string; sub: string | null; icon: typeof Sun; onCoach: () => void }) {
   return (
     <article className="sales-perf-metric">
-      <div className="sales-perf-metric-top"><span className="sales-perf-metric-icon"><Icon /></span><AximusCardButton label={`Débriefer « ${label} » avec Aximus`} onClick={onCoach} /></div>
+      <div className="sales-perf-metric-top"><span className="sales-perf-metric-icon"><Icon /></span><AximusCardButton label={`Débriefer « ${label} » avec Maximus`} onClick={onCoach} /></div>
       <p className="sales-perf-metric-label">{label}</p>
       <p className="sales-perf-metric-value">{value}</p>
       {sub && <p className="sales-perf-metric-sub">{sub}</p>}

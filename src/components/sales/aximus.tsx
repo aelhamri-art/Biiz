@@ -5,7 +5,7 @@ import { useLiveVoice } from "@/hooks/use-live-voice";
 import { Button } from "@/components/ui/button";
 import { BiizBee } from "./BiizBee";
 
-/** Aximus — coach vocale Livroum, avec un contexte factuel optionnel pour les débriefs Performance. */
+/** Maximus — coach vocale Livroum, avec un contexte factuel optionnel pour les débriefs Performance. */
 export function Aximus({ wsId, context = "", compact = false }: { wsId: string; context?: string; compact?: boolean }) {
   const token = useRef("");
   const [preparing, setPreparing] = useState(false);
@@ -13,8 +13,8 @@ export function Aximus({ wsId, context = "", compact = false }: { wsId: string; 
   const call = useLiveVoice({
     startData: () => ({ token: token.current, workspaceId: wsId, ...(context ? { context: context.slice(0, 1600) } : {}) }),
     onEvent: (e) => {
-      if (e.type === "app.greeting.error") setNotice("Aximus n'a pas pu lancer la salutation, parle-lui directement.");
-      if (e.type === "app.delegation.pending") setNotice("Aximus consulte tes prospects…");
+      if (e.type === "app.greeting.error") setNotice("Maximus n'a pas pu lancer la salutation, parle-lui directement.");
+      if (e.type === "app.delegation.pending") setNotice("Maximus consulte tes prospects…");
       if (e.type === "app.connected") setNotice(null);
     },
   });
@@ -31,13 +31,13 @@ export function Aximus({ wsId, context = "", compact = false }: { wsId: string; 
   }
 
   const label =
-    call.status === "connecting" ? "Aximus arrive…"
+    call.status === "connecting" ? "Maximus arrive…"
     : call.status === "connected" ? "En conversation"
     : call.status === "stopping" ? "Fin de la séance…"
     : "Disponible";
 
   return (
-    <section className={`sales-card aximus-card relative overflow-hidden${compact ? " aximus-card--compact" : ""}`} aria-label="Aximus, coach vocale">
+    <section className={`sales-card aximus-card relative overflow-hidden${compact ? " aximus-card--compact" : ""}`} aria-label="Maximus, coach vocal">
       <div className="sales-stripes absolute inset-x-0 top-0 h-1" aria-hidden />
       <div className="flex items-center gap-4">
         <div className={`relative grid size-14 shrink-0 place-items-center rounded-full bg-foreground ${call.status === "connected" ? "aximus-pulse" : ""}`}>
@@ -45,14 +45,14 @@ export function Aximus({ wsId, context = "", compact = false }: { wsId: string; 
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{"\n"}</p>
-          <h2 className="text-lg font-semibold tracking-tight">Aximus</h2>
+          <h2 className="text-lg font-semibold tracking-tight">Maximus</h2>
           <p className="text-sm text-muted-foreground">{compact ? "Débrief basé sur les chiffres de la carte ouverte. Aucun chiffre ne sera inventé." : "Directrice commerciale et manager. Elle connaît ton prénom, tes prospects et tes progrès."}</p>
         </div>
       </div>
       <div className="mt-4 flex flex-wrap gap-2">
         {!live ? (
           <Button className="h-12 flex-1" onClick={start} disabled={preparing}>
-            {preparing ? <Loader2 className="animate-spin" /> : <Mic />}{compact ? "Lancer le débrief" : "Parler à Aximus"}
+            {preparing ? <Loader2 className="animate-spin" /> : <Mic />}{compact ? "Lancer le débrief" : "Parler à Maximus"}
           </Button>
         ) : (
           <>

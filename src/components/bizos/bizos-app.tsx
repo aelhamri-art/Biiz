@@ -43,11 +43,14 @@ export function BizOsApp({
   banner,
   advisor,
   consoleHref,
+  homeHref,
 }: {
   backend: Backend;
   banner?: ReactNode;
   advisor?: Advisor | undefined;
   consoleHref?: string | undefined;
+  /** BIIZ home ("Aujourd'hui"); live only. */
+  homeHref?: string | undefined;
 }) {
   const os = useBizOs(backend);
   const s = os.snapshot.data;
@@ -142,6 +145,15 @@ export function BizOsApp({
     <div className="bz-scope bizos">
       <header className="sticky top-0 z-40 px-3 pt-3 sm:px-5">
         <div className="bz-dock mx-auto flex max-w-[1440px] items-center gap-2 rounded-[22px] px-3 py-2 sm:gap-3 sm:px-4">
+          {homeHref && (
+            <a
+              href={homeHref}
+              className="shrink-0 rounded-full px-2.5 py-1.5 text-[13px] text-[var(--bz-mute)] transition hover:bg-white/5 hover:text-white"
+              aria-label="Retour à Aujourd'hui"
+            >
+              ← <span className="hidden sm:inline">Aujourd'hui</span>
+            </a>
+          )}
           <a
             href={backend.mode === "live" ? "/os" : "/os/demo"}
             className="flex shrink-0 items-center gap-2.5 pr-1"

@@ -1,0 +1,38 @@
+import { useCallback } from "react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { supabase } from "@/integrations/supabase/client";
+import { TodayApp } from "@/components/biiz/today-app";
+import { loadTodayRows } from "@/lib/today-data";
+import { askMaximus } from "@/lib/maximus.functions";
+import { parisToday } from "@/lib/maximus";
+
+// BIIZ home: one place for what matters today across every space the person belongs to.
+export const Route = createFileRoute("/_authenticated/aujourdhui")({
+  head: () => ({
+    meta: [{ title: "BIIZ — Aujourd'hui" }, { name: "robots", content: "noindex,nofollow" }],
+  }),
+  component: TodayRoute,
+});
+
+function TodayRoute() {
+  const { user } = Route.useRouteContext();
+  const navigate = useNavigate();
+  const day = parisToday();
+  const load = useCallback(
+    () => loadTodayRows(supabase as unknown as SupabaseClient, user.id, day),
+    [user.id, day],
+  );
+  return (
+    <TodayApp
+      userId={user.id}
+      day={day}
+      load={load}
+      ask={(input) => askMaximus({ data: input })}
+      onSignOut={async () => {
+        await supabase.auth.signOut();
+        void navigate({ to: "/auth" });
+      }}
+    />
+  );
+}

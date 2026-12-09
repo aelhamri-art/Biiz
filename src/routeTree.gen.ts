@@ -14,9 +14,11 @@ import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as HadalMarketingRouteImport } from './routes/hadal-marketing'
 import { Route as AuthenticatedAppRouteImport } from './routes/_authenticated/app'
+import { Route as AuthenticatedAujourdhuiRouteImport } from './routes/_authenticated/aujourdhui'
 import { Route as AuthenticatedDataRouteImport } from './routes/_authenticated/data'
 import { Route as AuthenticatedOsRouteImport } from './routes/_authenticated/os'
 import { Route as AuthenticatedSalesRouteImport } from './routes/_authenticated/sales'
+import { Route as AujourdhuiDemoRouteImport } from './routes/aujourdhui_.demo'
 import { Route as OsDemoRouteImport } from './routes/os_.demo'
 import { Route as RCodeRouteImport } from './routes/r.$code'
 import { Route as SalesAuthRouteImport } from './routes/sales_.auth'
@@ -49,6 +51,11 @@ const AuthenticatedAppRoute = AuthenticatedAppRouteImport.update({
   path: '/app',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedAujourdhuiRoute = AuthenticatedAujourdhuiRouteImport.update({
+  id: '/aujourdhui',
+  path: '/aujourdhui',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedDataRoute = AuthenticatedDataRouteImport.update({
   id: '/data',
   path: '/data',
@@ -63,6 +70,11 @@ const AuthenticatedSalesRoute = AuthenticatedSalesRouteImport.update({
   id: '/sales',
   path: '/sales',
   getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AujourdhuiDemoRoute = AujourdhuiDemoRouteImport.update({
+  id: '/aujourdhui_/demo',
+  path: '/aujourdhui/demo',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const OsDemoRoute = OsDemoRouteImport.update({
   id: '/os_/demo',
@@ -105,9 +117,11 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRoute
   '/hadal-marketing': typeof HadalMarketingRoute
   '/app': typeof AuthenticatedAppRoute
+  '/aujourdhui': typeof AuthenticatedAujourdhuiRoute
   '/data': typeof AuthenticatedDataRoute
   '/os': typeof AuthenticatedOsRoute
   '/sales': typeof AuthenticatedSalesRoute
+  '/aujourdhui/demo': typeof AujourdhuiDemoRoute
   '/os/demo': typeof OsDemoRoute
   '/r/$code': typeof RCodeRoute
   '/sales/auth': typeof SalesAuthRoute
@@ -121,9 +135,11 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/hadal-marketing': typeof HadalMarketingRoute
   '/app': typeof AuthenticatedAppRoute
+  '/aujourdhui': typeof AuthenticatedAujourdhuiRoute
   '/data': typeof AuthenticatedDataRoute
   '/os': typeof AuthenticatedOsRoute
   '/sales': typeof AuthenticatedSalesRoute
+  '/aujourdhui/demo': typeof AujourdhuiDemoRoute
   '/os/demo': typeof OsDemoRoute
   '/r/$code': typeof RCodeRoute
   '/sales/auth': typeof SalesAuthRoute
@@ -139,9 +155,11 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/hadal-marketing': typeof HadalMarketingRoute
   '/_authenticated/app': typeof AuthenticatedAppRoute
+  '/_authenticated/aujourdhui': typeof AuthenticatedAujourdhuiRoute
   '/_authenticated/data': typeof AuthenticatedDataRoute
   '/_authenticated/os': typeof AuthenticatedOsRoute
   '/_authenticated/sales': typeof AuthenticatedSalesRoute
+  '/aujourdhui_/demo': typeof AujourdhuiDemoRoute
   '/os_/demo': typeof OsDemoRoute
   '/r/$code': typeof RCodeRoute
   '/sales_/auth': typeof SalesAuthRoute
@@ -157,9 +175,11 @@ export interface FileRouteTypes {
     | '/auth'
     | '/hadal-marketing'
     | '/app'
+    | '/aujourdhui'
     | '/data'
     | '/os'
     | '/sales'
+    | '/aujourdhui/demo'
     | '/os/demo'
     | '/r/$code'
     | '/sales/auth'
@@ -173,9 +193,11 @@ export interface FileRouteTypes {
     | '/auth'
     | '/hadal-marketing'
     | '/app'
+    | '/aujourdhui'
     | '/data'
     | '/os'
     | '/sales'
+    | '/aujourdhui/demo'
     | '/os/demo'
     | '/r/$code'
     | '/sales/auth'
@@ -190,9 +212,11 @@ export interface FileRouteTypes {
     | '/auth'
     | '/hadal-marketing'
     | '/_authenticated/app'
+    | '/_authenticated/aujourdhui'
     | '/_authenticated/data'
     | '/_authenticated/os'
     | '/_authenticated/sales'
+    | '/aujourdhui_/demo'
     | '/os_/demo'
     | '/r/$code'
     | '/sales_/auth'
@@ -207,6 +231,7 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
   HadalMarketingRoute: typeof HadalMarketingRoute
+  AujourdhuiDemoRoute: typeof AujourdhuiDemoRoute
   OsDemoRoute: typeof OsDemoRoute
   RCodeRoute: typeof RCodeRoute
   SalesAuthRoute: typeof SalesAuthRoute
@@ -252,6 +277,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAppRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/aujourdhui': {
+      id: '/_authenticated/aujourdhui'
+      path: '/aujourdhui'
+      fullPath: '/aujourdhui'
+      preLoaderRoute: typeof AuthenticatedAujourdhuiRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/data': {
       id: '/_authenticated/data'
       path: '/data'
@@ -272,6 +304,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/sales'
       preLoaderRoute: typeof AuthenticatedSalesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/aujourdhui_/demo': {
+      id: '/aujourdhui_/demo'
+      path: '/aujourdhui/demo'
+      fullPath: '/aujourdhui/demo'
+      preLoaderRoute: typeof AujourdhuiDemoRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/os_/demo': {
       id: '/os_/demo'
@@ -327,6 +366,7 @@ declare module '@tanstack/react-router' {
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAppRoute: typeof AuthenticatedAppRoute
+  AuthenticatedAujourdhuiRoute: typeof AuthenticatedAujourdhuiRoute
   AuthenticatedDataRoute: typeof AuthenticatedDataRoute
   AuthenticatedOsRoute: typeof AuthenticatedOsRoute
   AuthenticatedSalesRoute: typeof AuthenticatedSalesRoute
@@ -335,6 +375,7 @@ interface AuthenticatedRouteRouteChildren {
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAppRoute: AuthenticatedAppRoute,
+  AuthenticatedAujourdhuiRoute: AuthenticatedAujourdhuiRoute,
   AuthenticatedDataRoute: AuthenticatedDataRoute,
   AuthenticatedOsRoute: AuthenticatedOsRoute,
   AuthenticatedSalesRoute: AuthenticatedSalesRoute,
@@ -349,6 +390,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
   HadalMarketingRoute: HadalMarketingRoute,
+  AujourdhuiDemoRoute: AujourdhuiDemoRoute,
   OsDemoRoute: OsDemoRoute,
   RCodeRoute: RCodeRoute,
   SalesAuthRoute: SalesAuthRoute,

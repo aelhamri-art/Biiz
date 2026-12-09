@@ -36,7 +36,8 @@ function AuthPage() {
       try { next = sessionStorage.getItem("biiz:next"); sessionStorage.removeItem("biiz:next"); } catch { /* ignore */ }
       if (next === "/hadal-marketing") navigate({ to: "/hadal-marketing" });
       else if (next === "/os") navigate({ to: "/os" });
-      else navigate({ to: "/app" });
+      else if (next === "/app") navigate({ to: "/app" });
+      else navigate({ to: "/aujourdhui" });
     };
     supabase.auth.getSession().then(({ data }) => {
       if (data.session) go();

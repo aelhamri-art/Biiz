@@ -24,6 +24,7 @@ function BizOsRoute() {
     <BizOsApp
       backend={backend}
       consoleHref="/os/console"
+      homeHref="/aujourdhui"
       advisor={(orgId, question) => askOs({ data: { orgId, question, consent: true } })}
     />
   );

@@ -31,7 +31,7 @@ export function PartnerAccounts({ wsId, onDone }: { wsId: string; onDone: () => 
   return (
     <section className="sales-card hidden md:block" aria-label="Comptes partenaires">
       <h2 className="sales-h2 flex items-center gap-2"><UserPlus className="size-4" />Créer un compte partenaire</h2>
-      <p className="mt-1 text-sm text-muted-foreground">Le partenaire se connecte sur /sales/auth et reste connecté. Aximus l'appellera par son prénom.</p>
+      <p className="mt-1 text-sm text-muted-foreground">Le partenaire se connecte sur /sales/auth et reste connecté. Maximus l'appellera par son prénom.</p>
       <form onSubmit={submit} className="mt-4 grid gap-3 md:grid-cols-3">
         <div className="space-y-1.5"><Label htmlFor="p-first">Prénom</Label><Input id="p-first" required maxLength={40} value={f.firstName} onChange={(e) => setF({ ...f, firstName: e.target.value })} /></div>
         <div className="space-y-1.5"><Label htmlFor="p-email">Email</Label><Input id="p-email" type="email" required value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></div>
