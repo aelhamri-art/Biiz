@@ -35,16 +35,40 @@ import { DataApp } from "@/components/data/data-app";
 export const Route = createFileRoute("/_authenticated/app")({
   head: () => ({
     meta: [
-      { title: "Tracking — BIIZ" },
+      { title: "Faire connaître — BIIZ" },
       { name: "description", content: "Liens trackés, QR codes, parcours et attribution par projet." },
-      { property: "og:title", content: "Tracking — BIIZ" },
+      { property: "og:title", content: "Faire connaître — BIIZ" },
       { property: "og:description", content: "Liens trackés, QR codes, parcours et attribution par projet." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
+  validateSearch: (raw: Record<string, unknown>): { v?: View; s?: string } => {
+    const rv = raw["v"], rs = raw["s"];
+    const v = typeof rv === "string" && (VIEW_IDS as readonly string[]).includes(rv) ? (rv as View) : undefined;
+    const s = typeof rs === "string" && /^[a-z-]{2,20}$/.test(rs) ? rs : undefined;
+    return { ...(v ? { v } : {}), ...(s ? { s } : {}) };
+  },
   component: AppPage,
 });
+
+/** "Faire connaître" by intent. Every screen has its own address: /app?v=<intent>&s=<screen>. */
+const VIEW_IDS = ["synthese", "planifier", "produire", "diffuser", "mesurer"] as const;
+type View = (typeof VIEW_IDS)[number];
+const SUBS: Record<View, string[]> = {
+  synthese: ["vue", "equipe"],
+  planifier: ["campagnes", "calendrier"],
+  produire: ["contenus", "taches", "tournages", "stories", "script-ia", "cuisine"],
+  diffuser: ["liens", "ads", "install"],
+  mesurer: ["performance", "analyse", "parcours", "donnees"],
+};
+const VIEWS: { id: View; label: string; icon: typeof Target }[] = [
+  { id: "synthese", label: "Synthèse", icon: LayoutDashboard },
+  { id: "planifier", label: "Planifier", icon: Target },
+  { id: "produire", label: "Produire", icon: Clapperboard },
+  { id: "diffuser", label: "Diffuser", icon: Megaphone },
+  { id: "mesurer", label: "Mesurer", icon: BarChart3 },
+];
 
 function AppPage() {
   const qc = useQueryClient();
@@ -54,9 +78,15 @@ function AppPage() {
   const [qrLink, setQrLink] = useState<TLink | null>(null);
   const [editLink, setEditLink] = useState<TLink | null>(null);
   const [showArchived, setShowArchived] = useState(false);
-  const [activeTab, setActiveTab] = useState("dashboard");
-  const [trackSub, setTrackSub] = useState("liens");
-  const [prodSub, setProdSub] = useState("cuisine");
+  const search = Route.useSearch();
+  const view: View = search.v ?? "synthese";
+  const sub = search.s && SUBS[view].includes(search.s) ? search.s : SUBS[view][0]!;
+  useEffect(() => {
+    const root = document.documentElement;
+    root.dataset["biizTheme"] = "night";
+    return () => { delete root.dataset["biizTheme"]; };
+  }, []);
+  const go = (v: View, s?: string) => void navigate({ to: "/app", search: { v, ...(s ? { s } : {}) }, replace: true });
   const mk = useMarketing(wsId ?? "");
 
   const ws = useQuery({
@@ -179,13 +209,13 @@ function AppPage() {
     <div className="biiz-app min-h-screen bg-background">
       <header className="biiz-topbar border-b bg-card/95">
         <div className="mx-auto grid max-w-[1600px] grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-5 py-3 sm:flex lg:px-8">
-          <div className="biiz-header-brand mr-2 flex min-w-0 items-center gap-3">
+          <Link to="/aujourdhui" aria-label="BIIZ — Aujourd'hui" className="biiz-header-brand mr-2 flex min-w-0 items-center gap-3">
             <span className="biiz-mark">B</span>
             <div className="leading-none">
               <span className="block text-lg font-semibold tracking-tight">BIIZ</span>
-              <span className="mt-1 block text-[10px] font-medium uppercase text-muted-foreground">Cockpit marketing</span>
+              <span className="mt-1 block text-[10px] font-medium uppercase text-muted-foreground">Faire connaître</span>
             </div>
-          </div>
+          </Link>
           <span className="hidden h-7 w-px bg-border md:block xl:hidden" />
           {ws.data && ws.data.length > 0 && (
             <Select value={wsId ?? ""} onValueChange={setWsId}>
@@ -193,7 +223,7 @@ function AppPage() {
               <SelectContent>{ws.data.map((w) => <SelectItem key={w.id} value={w.id}>{w.name}</SelectItem>)}</SelectContent>
             </Select>
           )}
-          <span className="hidden rounded-md border border-primary/20 bg-primary/10 px-2 py-1 text-[11px] font-medium text-primary md:inline-flex">Tracking</span>
+          <span className="hidden rounded-md border border-primary/20 bg-primary/10 px-2 py-1 text-[11px] font-medium text-primary md:inline-flex">Faire connaître</span>
           <form onSubmit={createWs} className="ml-auto hidden gap-2 lg:flex">
             <Input className="h-9 w-44 bg-secondary/50" placeholder="Nouveau projet" value={newWs} onChange={(e) => setNewWs(e.target.value)} />
             <Button size="sm" variant="outline" type="submit"><Plus />Ajouter</Button>
@@ -228,47 +258,35 @@ function AppPage() {
               <Stat label="Visites · 7 jours" value={clicks.data?.filter((c) => Date.now() - new Date(c.created_at).getTime() < 7 * 864e5).length ?? 0} icon={<TrendingUp className="size-4" />} />
             </div>
 
-            <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-7">
+            <Tabs value={view} onValueChange={(v) => go(v as View)} className="mt-7">
               <div className="biiz-tabs-shell biiz-navigation">
-              <div className="biiz-sidebar-brand"><span className="biiz-mark">B</span><div><span className="text-lg font-semibold">BIIZ</span><span className="biiz-sidebar-label">Cockpit marketing</span></div></div>
+              <div className="biiz-sidebar-brand"><span className="biiz-mark">B</span><div><span className="text-lg font-semibold">BIIZ</span><span className="biiz-sidebar-label">Faire connaître</span></div></div>
               <TabsList className="biiz-tabs">
-                <TabsTrigger value="dashboard"><LayoutDashboard />Dashboard</TabsTrigger>
-                <TabsTrigger value="campagnes"><Target />Campagnes</TabsTrigger>
-                <TabsTrigger value="contenus"><FileText />Contenus</TabsTrigger>
-                <TabsTrigger value="calendrier"><CalendarDays />Calendrier</TabsTrigger>
-                <TabsTrigger value="ads"><Megaphone />Ads</TabsTrigger>
-                <TabsTrigger value="tracking"><Link2 />Tracking</TabsTrigger>
-                <TabsTrigger value="performance"><BarChart3 />Performance</TabsTrigger>
-                <TabsTrigger value="data"><Database />BIIZ Data</TabsTrigger>
-                <TabsTrigger value="production"><ChefHat />Production & équipe</TabsTrigger>
+                {VIEWS.map((v) => <TabsTrigger key={v.id} value={v.id}><v.icon />{v.label}</TabsTrigger>)}
               </TabsList>
               <Link to="/aujourdhui" className="biiz-sidebar-os"><Sun />Aujourd'hui · Maximus</Link>
-              <Link to="/os" className="biiz-sidebar-os"><Radar />OS · Tour de contrôle</Link>
+              <Link to="/os" className="biiz-sidebar-os"><Radar />Piloter</Link>
               <ChevronDown className="biiz-tabs-hint" />
               <div className="biiz-sidebar-footer"><span className="flex items-center gap-2"><Activity className="size-3.5" />Espace collaboratif</span><span className="mt-2 block">BIIZ par Axium Studios</span></div>
               </div>
-              <TabsContent value="dashboard" className="mt-6"><DashboardPanel wsId={wsId} m={mk} /></TabsContent>
-              <TabsContent value="campagnes" className="mt-6"><CampagnesPanel wsId={wsId} m={mk} /></TabsContent>
-              <TabsContent value="contenus" className="mt-6"><ContenusPanel wsId={wsId} m={mk} /></TabsContent>
-              <TabsContent value="calendrier" className="mt-6"><CalendrierPanel wsId={wsId} /></TabsContent>
-              <TabsContent value="ads" className="mt-6"><AdsPanel wsId={wsId} m={mk} /></TabsContent>
-              <TabsContent value="performance" className="mt-6"><PerformancePanel wsId={wsId} m={mk} /></TabsContent>
-              <TabsContent value="data" className="mt-6"><DataApp wsId={wsId} workspaceName={currentWorkspace?.name} /></TabsContent>
-              <TabsContent value="tracking" className="mt-6">
-                <SubNav value={trackSub} onChange={setTrackSub} items={[["liens", "Liens & QR", <Link2 key="l" />], ["analyse", "Analyse", <BarChart3 key="a" />], ["parcours", "Parcours", <Waypoints key="p" />], ["install", "Installation", <Settings2 key="i" />]]} />
-                {trackSub === "liens" && linksSection}
-                {trackSub === "analyse" && <div className="mt-6"><AnalysePanel links={links.data ?? []} clicks={clicks.data ?? []} counts={counts} /></div>}
-                {trackSub === "parcours" && <div className="mt-6"><ParcoursPanel wsId={wsId} links={links.data ?? []} /></div>}
-                {trackSub === "install" && <div className="mt-6"><InstallPanel /></div>}
+              <TabsContent value="synthese" className="mt-6">
+                <SubNav value={sub} onChange={(x) => go("synthese", x)} items={[["vue", "Vue d'ensemble", <LayoutDashboard key="v" />], ["equipe", "Équipe", <Users key="e" />]]} />
+                {sub === "vue" && <div className="mt-6"><DashboardPanel wsId={wsId} m={mk} /></div>}
+                {sub === "equipe" && <div className="mt-6"><EquipePanel wsId={wsId} /></div>}
               </TabsContent>
-              <TabsContent value="production" className="mt-6">
-                <SubNav value={prodSub} onChange={setProdSub} items={[["cuisine", "Page cuisine", <ChefHat key="c" />], ["stories", "Stories", <Smartphone key="st" />], ["tournages", "Tournages", <Clapperboard key="to" />], ["script-ia", "Script IA", <Sparkles key="s" />], ["taches", "Tâches", <ClipboardList key="t" />], ["equipe", "Équipe", <Users key="e" />]]} />
-                {prodSub === "stories" && <div className="mt-6"><StoriesPanel wsId={wsId} /></div>}
-                {prodSub === "tournages" && <div className="mt-6"><TournagesPanel wsId={wsId} m={mk} /></div>}
-                {prodSub === "taches" && <div className="mt-6"><TachesPanel wsId={wsId} /></div>}
-                {prodSub === "script-ia" && <div className="mt-6"><ScriptIAPanel wsId={wsId} /></div>}
-                {prodSub === "equipe" && <div className="mt-6"><EquipePanel wsId={wsId} /></div>}
-                {prodSub === "cuisine" && <div className="mt-6">
+              <TabsContent value="planifier" className="mt-6">
+                <SubNav value={sub} onChange={(x) => go("planifier", x)} items={[["campagnes", "Campagnes", <Target key="c" />], ["calendrier", "Calendrier", <CalendarDays key="k" />]]} />
+                {sub === "campagnes" && <div className="mt-6"><CampagnesPanel wsId={wsId} m={mk} /></div>}
+                {sub === "calendrier" && <div className="mt-6"><CalendrierPanel wsId={wsId} /></div>}
+              </TabsContent>
+              <TabsContent value="produire" className="mt-6">
+                <SubNav value={sub} onChange={(x) => go("produire", x)} items={[["contenus", "Contenus", <FileText key="c" />], ["taches", "Tâches", <ClipboardList key="t" />], ["tournages", "Tournages", <Clapperboard key="to" />], ["stories", "Stories", <Smartphone key="st" />], ["script-ia", "Script IA", <Sparkles key="s" />], ["cuisine", "Page cuisine", <ChefHat key="k" />]]} />
+                {sub === "contenus" && <div className="mt-6"><ContenusPanel wsId={wsId} m={mk} /></div>}
+                {sub === "taches" && <div className="mt-6"><TachesPanel wsId={wsId} /></div>}
+                {sub === "tournages" && <div className="mt-6"><TournagesPanel wsId={wsId} m={mk} /></div>}
+                {sub === "stories" && <div className="mt-6"><StoriesPanel wsId={wsId} /></div>}
+                {sub === "script-ia" && <div className="mt-6"><ScriptIAPanel wsId={wsId} /></div>}
+                {sub === "cuisine" && <div className="mt-6">
                 {(() => {
                   const kitchen = ws.data?.find((w) => /hadal/i.test(w.name));
                   return kitchen && kitchen.id !== wsId ? (
@@ -278,7 +296,21 @@ function AppPage() {
                     </div>
                   ) : null;
                 })()}
+                <CuisinePanel wsId={wsId} />
                 </div>}
+              </TabsContent>
+              <TabsContent value="diffuser" className="mt-6">
+                <SubNav value={sub} onChange={(x) => go("diffuser", x)} items={[["liens", "Liens & QR", <Link2 key="l" />], ["ads", "Ads", <Megaphone key="a" />], ["install", "Installation", <Settings2 key="i" />]]} />
+                {sub === "liens" && linksSection}
+                {sub === "ads" && <div className="mt-6"><AdsPanel wsId={wsId} m={mk} /></div>}
+                {sub === "install" && <div className="mt-6"><InstallPanel /></div>}
+              </TabsContent>
+              <TabsContent value="mesurer" className="mt-6">
+                <SubNav value={sub} onChange={(x) => go("mesurer", x)} items={[["performance", "Performance", <BarChart3 key="p" />], ["analyse", "Visites", <MousePointer2 key="a" />], ["parcours", "Parcours", <Waypoints key="r" />], ["donnees", "Données", <Database key="d" />]]} />
+                {sub === "performance" && <div className="mt-6"><PerformancePanel wsId={wsId} m={mk} /></div>}
+                {sub === "analyse" && <div className="mt-6"><AnalysePanel links={links.data ?? []} clicks={clicks.data ?? []} counts={counts} /></div>}
+                {sub === "parcours" && <div className="mt-6"><ParcoursPanel wsId={wsId} links={links.data ?? []} /></div>}
+                {sub === "donnees" && <div className="mt-6"><DataApp wsId={wsId} workspaceName={currentWorkspace?.name} /></div>}
               </TabsContent>
             </Tabs>
           </>

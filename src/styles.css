@@ -192,8 +192,6 @@
   .biiz-app .biiz-navigation .biiz-tabs { display: flex; flex-direction: column; align-items: stretch; overflow: visible; padding: 0; gap: 4px; }
   .biiz-app .biiz-navigation .biiz-tabs [role="tab"] { flex: none; justify-content: flex-start; border: 0; border-radius: 6px; padding: 11px 12px; font-size: 13px; }
   .biiz-app .biiz-navigation .biiz-tabs [role="tab"][data-state="active"] { background: var(--sidebar-accent); color: var(--primary); font-weight: 600; }
-  .biiz-app .biiz-navigation .biiz-tabs [role="tab"]:nth-of-type(6) { margin-top: 22px; }
-  .biiz-app .biiz-navigation .biiz-tabs [role="tab"]:nth-of-type(9) { margin-top: 22px; }
   .biiz-app .biiz-navigation .biiz-tabs-hint { display: none; }
   .biiz-app .biiz-sidebar-footer { display: block; margin-top: auto; padding: 16px 12px 0; border-top: 1px solid var(--border); font-size: 11px; color: var(--muted-foreground); }
   .biiz-app .biiz-sidebar-os { margin-top: 18px; border: 0; border-radius: 6px; padding: 11px 12px; font-size: 13px; }
@@ -703,3 +701,70 @@
 @keyframes bz-pulse { 0%,100% { opacity:.45; } 50% { opacity:1; } }
 .bz-scope .bz-pulse { animation: bz-pulse 2.4s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .bz-scope .bz-rise, .bz-scope .bz-scan, .bz-scope .bz-pulse { animation: none; } }
+
+/* ─── BIIZ night signature for "Faire connaître" (/app) ─────────────────────────
+   Tokens only: components, queries and layouts are untouched. Set on the html
+   element too, so Radix portals (dialogs, selects, popovers) match. */
+html[data-biiz-theme="night"],
+html[data-biiz-theme="night"] .biiz-app {
+  color-scheme: dark;
+  --background: #07080b;
+  --foreground: #eceef2;
+  --card: #0e1015;
+  --card-foreground: #eceef2;
+  --popover: #12141a;
+  --popover-foreground: #eceef2;
+  --primary: #6cc4ff;
+  --primary-foreground: #04121c;
+  --secondary: #161920;
+  --secondary-foreground: #d6d9df;
+  --muted: #14161c;
+  --muted-foreground: #8a909b;
+  --accent: rgb(108 196 255 / 12%);
+  --accent-foreground: #b5e1ff;
+  --destructive: #ff6b5b;
+  --destructive-foreground: #1a0503;
+  --border: rgb(255 255 255 / 8%);
+  --input: rgb(255 255 255 / 14%);
+  --ring: #6cc4ff;
+  --chart-1: #6cc4ff;
+  --chart-2: #4ff0b4;
+  --chart-3: #ffb547;
+  --chart-4: #ff6b5b;
+  --chart-5: #9d8cff;
+  --sidebar: #0a0b0f;
+  --sidebar-foreground: #eceef2;
+  --sidebar-accent: rgb(108 196 255 / 10%);
+  --sidebar-accent-foreground: #b5e1ff;
+  --sidebar-border: rgb(255 255 255 / 7%);
+  --overlay: rgb(0 0 0 / 60%);
+  --shadow-color: rgb(0 0 0 / 40%);
+  --biiz-shadow-surface: 0 1px 0 rgb(255 255 255 / 3%) inset, 0 8px 24px rgb(0 0 0 / 35%);
+  --biiz-shadow-popover: 0 18px 50px rgb(0 0 0 / 55%), 0 0 0 1px rgb(255 255 255 / 6%);
+}
+html[data-biiz-theme="night"] body { background: #07080b; }
+html[data-biiz-theme="night"] .biiz-app {
+  background:
+    radial-gradient(1100px 520px at 85% -10%, rgb(108 196 255 / 9%), transparent 60%),
+    radial-gradient(900px 480px at -10% 10%, rgb(157 140 255 / 6%), transparent 60%),
+    #07080b;
+}
+html[data-biiz-theme="night"] .biiz-app .biiz-stat,
+html[data-biiz-theme="night"] .biiz-app [data-slot="card"] {
+  background: linear-gradient(180deg, rgb(255 255 255 / 3.5%), rgb(255 255 255 / 1.5%));
+  backdrop-filter: blur(10px);
+}
+html[data-biiz-theme="night"] .biiz-mark { background: linear-gradient(135deg, #6cc4ff, #9d8cff); color: #04121c; }
+
+/* Faire connaître on phones and tablets: the five intents always fit, no hidden tab. */
+@media (max-width: 1279px) {
+  .biiz-app .biiz-navigation .biiz-tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; padding: 0; overflow: visible; }
+  .biiz-app .biiz-navigation .biiz-tabs [role="tab"] { flex-direction: column; gap: 4px; padding: 10px 2px; font-size: 11px; min-width: 0; }
+  .biiz-app .biiz-navigation .biiz-tabs-hint,
+  .biiz-app .biiz-navigation .biiz-sidebar-os { display: none; }
+}
+@media (max-width: 639px) {
+  .biiz-app .biiz-stat { padding: 12px 14px; }
+  .biiz-app .biiz-stat p:last-child { font-size: 1.5rem; margin-top: 4px; }
+  .biiz-app main > section h1 { font-size: 1.6rem; }
+}
