@@ -1,0 +1,664 @@
+import { useEffect, useState, type ReactNode } from "react";
+import {
+  BookOpen,
+  Briefcase,
+  Command as CommandIcon,
+  Inbox,
+  LayoutGrid,
+  Plus,
+  Radar,
+  RefreshCw,
+  Sparkles,
+  Users,
+} from "lucide-react";
+import type { Signal } from "@/lib/bizos";
+import type { Backend } from "./backend";
+import { useBizOs, PORTFOLIO } from "./use-bizos";
+import { Bridge } from "./bridge";
+import { Crew, Flow, GoalPanel, Portfolio, Procedures } from "./views";
+import {
+  DecisionForm,
+  GoalForm,
+  MissionForm,
+  MissionPanel,
+  ProjectForm,
+  TriagePanel,
+} from "./panels";
+import { Palette, type PaletteAction, type View } from "./command";
+import { ErrorLine, Label, Modal, errorText } from "./primitives";
+
+export type Advisor = (
+  orgId: string,
+  question: string,
+) => Promise<{ advice: string; limited: boolean }>;
+type Create =
+  | { kind: "mission"; title?: string; project?: string }
+  | { kind: "goal"; title?: string }
+  | { kind: "decision"; title?: string }
+  | { kind: "project"; goal?: string }
+  | null;
+
+export function BizOsApp({
+  backend,
+  banner,
+  advisor,
+  consoleHref,
+}: {
+  backend: Backend;
+  banner?: ReactNode;
+  advisor?: Advisor | undefined;
+  consoleHref?: string | undefined;
+}) {
+  const os = useBizOs(backend);
+  const s = os.snapshot.data;
+  const [view, setView] = useState<View>("bridge");
+  const [mission, setMission] = useState<string | null>(null);
+  const [goal, setGoal] = useState<string | null>(null);
+  const [triage, setTriage] = useState(false);
+  const [palette, setPalette] = useState(false);
+  const [create, setCreate] = useState<Create>(null);
+  const [asking, setAsking] = useState(false);
+  const [toast, setToast] = useState("");
+  const owner = !!s?.owner;
+  const orgs = os.orgs.data ?? [];
+  const inPortfolio = os.selected === PORTFOLIO;
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPalette((p) => !p);
+        return;
+      }
+      const t = e.target as HTMLElement | null;
+      if (
+        (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) ||
+        e.metaKey ||
+        e.ctrlKey ||
+        e.altKey
+      )
+        return;
+      if (document.querySelector("[role=dialog]")) return;
+      const views: Record<string, View> = {
+        "1": "bridge",
+        "2": "flow",
+        "3": "crew",
+        "4": "procedures",
+      };
+      const next = views[e.key];
+      if (next && (next !== "crew" || owner)) {
+        if (inPortfolio && os.org) os.select(os.org.id);
+        setView(next);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [owner, inPortfolio, os]);
+  useEffect(() => {
+    if (!toast) return;
+    const id = setTimeout(() => setToast(""), 3200);
+    return () => clearTimeout(id);
+  }, [toast]);
+
+  async function onPalette(a: PaletteAction) {
+    try {
+      if (a.type === "capture") {
+        await os.actions.capture(a.text);
+        setToast("Capturé. Tu le transformeras plus tard.");
+      } else if (a.type === "mission") setCreate({ kind: "mission", title: a.text });
+      else if (a.type === "goal") setCreate({ kind: "goal", title: a.text });
+      else if (a.type === "decision") setCreate({ kind: "decision", title: a.text });
+      else if (a.type === "view") {
+        if (a.view === "portfolio") os.select(PORTFOLIO);
+        else if (inPortfolio && os.org) os.select(os.org.id);
+        setView(a.view === "portfolio" ? "bridge" : a.view);
+      } else if (a.type === "open") setMission(a.id);
+      else if (a.type === "org") {
+        os.select(a.id);
+        setView("bridge");
+      } else if (a.type === "triage") setTriage(true);
+      else if (a.type === "advisor") setAsking(true);
+    } catch (e) {
+      setToast("Non enregistré : " + errorText(e));
+    }
+  }
+  function onSignal(sig: Signal) {
+    if (sig.target.type === "mission") setMission(sig.target.id);
+    else if (sig.target.type === "goal") setGoal(sig.target.id);
+    else if (sig.target.type === "project") {
+      setView("flow");
+    } else setTriage(true);
+  }
+
+  const dock: { id: View; label: string; icon: ReactNode; show: boolean }[] = [
+    { id: "bridge", label: "Pont", icon: <Radar size={16} />, show: true },
+    { id: "flow", label: "Flux", icon: <Briefcase size={16} />, show: true },
+    { id: "crew", label: "Équipage", icon: <Users size={16} />, show: owner },
+    { id: "procedures", label: "Procédures", icon: <BookOpen size={16} />, show: true },
+  ];
+  const pending = s?.inbox.filter((i) => !i.processed).length ?? 0;
+
+  return (
+    <div className="bz-scope bizos">
+      <header className="sticky top-0 z-40 px-3 pt-3 sm:px-5">
+        <div className="bz-dock mx-auto flex max-w-[1440px] items-center gap-2 rounded-[22px] px-3 py-2 sm:gap-3 sm:px-4">
+          <a
+            href={backend.mode === "live" ? "/os/next" : "/os/demo"}
+            className="flex shrink-0 items-center gap-2.5 pr-1"
+            aria-label="BizOS"
+          >
+            <Mark />
+            <span className="hidden text-[15px] font-semibold tracking-tight sm:inline">
+              Biz<span className="text-[var(--bz-signal)]">OS</span>
+            </span>
+          </a>
+          {orgs.length > 0 && (
+            <select
+              aria-label="Activité"
+              value={os.selected}
+              onChange={(e) => {
+                os.select(e.target.value);
+                setView("bridge");
+              }}
+              className="max-w-[10rem] truncate rounded-full border border-[var(--bz-line)] bg-transparent px-3 py-1.5 text-sm text-[var(--bz-ink)] sm:max-w-[14rem]"
+            >
+              {os.multi && (
+                <option value={PORTFOLIO} className="bg-[#0c0e12]">
+                  ◎ Toutes les activités
+                </option>
+              )}
+              {orgs.map((o) => (
+                <option key={o.id} value={o.id} className="bg-[#0c0e12]">
+                  {o.name}
+                </option>
+              ))}
+            </select>
+          )}
+          <nav
+            aria-label="Vues"
+            className="mx-auto hidden items-center gap-0.5 rounded-full bg-white/[.03] p-1 md:flex"
+          >
+            {!inPortfolio &&
+              s &&
+              dock
+                .filter((d) => d.show)
+                .map((d) => (
+                  <button
+                    key={d.id}
+                    type="button"
+                    aria-current={view === d.id ? "page" : undefined}
+                    onClick={() => setView(d.id)}
+                    className={
+                      "flex items-center gap-2 rounded-full px-3.5 py-1.5 text-sm transition " +
+                      (view === d.id
+                        ? "bg-white text-black"
+                        : "text-[var(--bz-mute)] hover:text-white")
+                    }
+                  >
+                    {d.icon}
+                    {d.label}
+                  </button>
+                ))}
+            {inPortfolio && (
+              <span className="flex items-center gap-2 px-3.5 py-1.5 text-sm text-[var(--bz-mute)]">
+                <LayoutGrid size={16} />
+                Portefeuille
+              </span>
+            )}
+          </nav>
+          <div className="ml-auto flex items-center gap-1.5 md:ml-0">
+            {s && pending > 0 && (
+              <button
+                type="button"
+                onClick={() => setTriage(true)}
+                className="relative rounded-full p-2 text-[var(--bz-mute)] hover:bg-white/5 hover:text-white"
+                aria-label={`${pending} captures à trier`}
+              >
+                <Inbox size={18} />
+                <span className="bz-num absolute -right-0.5 -top-0.5 grid size-4 place-items-center rounded-full bg-[var(--bz-sky)] text-[9px] font-bold text-black">
+                  {pending}
+                </span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setPalette(true)}
+              className="flex items-center gap-2 rounded-full border border-[var(--bz-line-hi)] py-1.5 pl-3 pr-2 text-sm text-[var(--bz-mute)] transition hover:text-white"
+              aria-label="Ouvrir la commande (⌘K)"
+            >
+              <Plus size={15} className="text-[var(--bz-signal)]" />
+              <span className="hidden sm:inline">Capturer, créer, chercher</span>
+              <kbd className="bz-num hidden items-center gap-0.5 rounded-md border border-[var(--bz-line)] px-1.5 py-0.5 text-[10px] lg:flex">
+                <CommandIcon size={10} />K
+              </kbd>
+            </button>
+          </div>
+        </div>
+        {s && !inPortfolio && (
+          <nav
+            aria-label="Vues (mobile)"
+            className="bz-dock mx-auto mt-2 flex max-w-[1440px] justify-around rounded-[18px] p-1 md:hidden"
+          >
+            {dock
+              .filter((d) => d.show)
+              .map((d) => (
+                <button
+                  key={d.id}
+                  type="button"
+                  aria-current={view === d.id ? "page" : undefined}
+                  onClick={() => setView(d.id)}
+                  className={
+                    "flex flex-1 flex-col items-center gap-0.5 rounded-[14px] py-1.5 text-[10.5px] " +
+                    (view === d.id ? "bg-white/10 text-white" : "text-[var(--bz-mute)]")
+                  }
+                >
+                  {d.icon}
+                  {d.label}
+                </button>
+              ))}
+          </nav>
+        )}
+      </header>
+
+      <main className="mx-auto max-w-[1440px] px-3 pb-16 pt-5 sm:px-5">
+        {banner}
+        {os.orgs.isLoading ? (
+          <Loading />
+        ) : os.orgs.isError ? (
+          <Failure message={errorText(os.orgs.error)} onRetry={() => void os.orgs.refetch()} />
+        ) : !orgs.length ? (
+          <FirstOrg onCreate={os.actions.createOrg} consoleHref={consoleHref} />
+        ) : inPortfolio ? (
+          os.portfolio.isLoading ? (
+            <Loading />
+          ) : os.portfolio.isError ? (
+            <Failure
+              message={errorText(os.portfolio.error)}
+              onRetry={() => void os.portfolio.refetch()}
+            />
+          ) : (
+            <Portfolio
+              orgs={orgs}
+              tasks={os.portfolio.data ?? []}
+              userId={backend.userId}
+              onEnter={(id) => {
+                os.select(id);
+                setView("bridge");
+              }}
+            />
+          )
+        ) : os.snapshot.isLoading || !s ? (
+          os.snapshot.isError ? (
+            <Failure
+              message={errorText(os.snapshot.error)}
+              onRetry={() => void os.snapshot.refetch()}
+            />
+          ) : (
+            <Loading />
+          )
+        ) : (
+          <div key={s.org.id + view}>
+            {view === "bridge" && (
+              <Bridge
+                s={s}
+                onOpenMission={setMission}
+                onSignal={onSignal}
+                onTriage={() => setTriage(true)}
+                onNewGoal={() => setCreate({ kind: "goal" })}
+                onNewMission={() => setCreate({ kind: "mission" })}
+                onGoal={setGoal}
+              />
+            )}
+            {view === "flow" && <Flow s={s} onOpen={setMission} />}
+            {view === "crew" && owner && <Crew s={s} onOpen={setMission} />}
+            {view === "procedures" && <Procedures s={s} />}
+          </div>
+        )}
+        {os.snapshot.isFetching && s && (
+          <span className="fixed bottom-4 left-4 z-30 flex items-center gap-2 rounded-full border border-[var(--bz-line)] bg-black/60 px-3 py-1.5 text-[11px] text-[var(--bz-mute)] backdrop-blur">
+            <RefreshCw size={11} className="animate-spin" />
+            Synchronisation
+          </span>
+        )}
+        <footer className="mt-14 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--bz-line)] pt-5 text-xs text-[var(--bz-faint)]">
+          <span>BizOS · BIIZ par Axium Studios</span>
+          {consoleHref && (
+            <a href={consoleHref} className="hover:text-[var(--bz-mute)]">
+              Console complète : équipe, finances, rituels, import, export →
+            </a>
+          )}
+        </footer>
+      </main>
+
+      {s && (
+        <>
+          <MissionPanel
+            s={s}
+            mission={s.tasks.find((t) => t.id === mission)}
+            onClose={() => setMission(null)}
+            onTransition={async (...a) => {
+              await os.actions.transition(...a);
+              if (a[1] === "done") setToast("Victoire enregistrée.");
+            }}
+          />
+          <TriagePanel s={s} open={triage} onOpenChange={setTriage} onTriage={os.actions.triage} />
+          <GoalPanel
+            s={s}
+            goalId={goal}
+            onClose={() => setGoal(null)}
+            onOpenMission={(id) => {
+              setGoal(null);
+              setMission(id);
+            }}
+            onAddProject={(g) => {
+              setGoal(null);
+              setCreate({ kind: "project", goal: g });
+            }}
+            onAddMission={(p) => {
+              setGoal(null);
+              setCreate({ kind: "mission", project: p });
+            }}
+          />
+          <Modal
+            open={create?.kind === "mission"}
+            onOpenChange={(o) => {
+              if (!o) setCreate(null);
+            }}
+            title="Nouvelle mission"
+          >
+            {create?.kind === "mission" && (
+              <MissionForm
+                s={s}
+                initialTitle={create.title}
+                defaultProject={create.project}
+                onSubmit={async (input) => {
+                  await os.actions.createMission(input);
+                  setCreate(null);
+                  setToast("Mission créée.");
+                }}
+              />
+            )}
+          </Modal>
+          <Modal
+            open={create?.kind === "goal"}
+            onOpenChange={(o) => {
+              if (!o) setCreate(null);
+            }}
+            title="Nouvel objectif"
+          >
+            {create?.kind === "goal" && (
+              <GoalForm
+                initialTitle={create.title}
+                onSubmit={async (t, m, d) => {
+                  await os.actions.createGoal(t, m, d);
+                  setCreate(null);
+                  setToast("Objectif fixé.");
+                }}
+              />
+            )}
+          </Modal>
+          <Modal
+            open={create?.kind === "project"}
+            onOpenChange={(o) => {
+              if (!o) setCreate(null);
+            }}
+            title="Nouveau projet"
+          >
+            {create?.kind === "project" && (
+              <ProjectForm
+                s={s}
+                goalId={create.goal}
+                onSubmit={async (t, o, g, d) => {
+                  await os.actions.createProject(t, o, g, d);
+                  setCreate(null);
+                  setToast("Projet créé.");
+                }}
+              />
+            )}
+          </Modal>
+          <Modal
+            open={create?.kind === "decision"}
+            onOpenChange={(o) => {
+              if (!o) setCreate(null);
+            }}
+            title="Acter une décision"
+          >
+            {create?.kind === "decision" && (
+              <DecisionForm
+                initialTitle={create.title}
+                onSubmit={async (t, r) => {
+                  await os.actions.recordDecision(t, r);
+                  setCreate(null);
+                  setToast("Décision actée.");
+                }}
+              />
+            )}
+          </Modal>
+          {advisor && (
+            <Modal open={asking} onOpenChange={setAsking} title="Avis IA de direction">
+              <AdvisorForm
+                orgId={s.org.id}
+                advisor={advisor}
+                onKeep={async (body) => {
+                  await os.actions.capture(body);
+                  setAsking(false);
+                  setToast("Proposition gardée dans les captures.");
+                }}
+              />
+            </Modal>
+          )}
+        </>
+      )}
+      <Palette
+        open={palette}
+        onOpenChange={setPalette}
+        s={inPortfolio ? undefined : s}
+        orgs={orgs}
+        owner={owner}
+        canAsk={!!advisor}
+        onAction={onPalette}
+      />
+      {toast && (
+        <div
+          role="status"
+          className="fixed bottom-5 left-1/2 z-[60] -translate-x-1/2 rounded-full border border-[var(--bz-line-hi)] bg-[#111419] px-4 py-2 text-sm shadow-2xl animate-in fade-in-0 slide-in-from-bottom-2"
+        >
+          {toast}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Mark() {
+  return (
+    <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden>
+      <circle cx="13" cy="13" r="11.5" fill="none" stroke="rgba(255,255,255,.22)" />
+      <circle cx="13" cy="13" r="7" fill="none" stroke="rgba(255,255,255,.45)" />
+      <path
+        d="M13 1.5 A11.5 11.5 0 0 1 24.5 13"
+        fill="none"
+        stroke="var(--bz-signal)"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+      <circle cx="13" cy="13" r="2.6" fill="var(--bz-signal)" />
+    </svg>
+  );
+}
+
+function Loading() {
+  return (
+    <div className="grid gap-4 lg:grid-cols-12" aria-busy="true" aria-label="Chargement">
+      <div className="bz-panel h-64 animate-pulse lg:col-span-8" />
+      <div className="bz-panel h-64 animate-pulse lg:col-span-4" />
+      <div className="bz-panel h-48 animate-pulse lg:col-span-8" />
+      <div className="bz-panel h-48 animate-pulse lg:col-span-4" />
+    </div>
+  );
+}
+
+function Failure({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <div className="bz-panel mx-auto max-w-lg p-8 text-center">
+      <p className="font-semibold">Données indisponibles.</p>
+      <p className="mt-2 text-sm text-[var(--bz-mute)]">{message}</p>
+      <p className="mt-1 text-xs text-[var(--bz-faint)]">
+        Aucune donnée de remplacement n'est affichée.
+      </p>
+      <button type="button" className="bz-btn bz-btn-primary mt-5" onClick={onRetry}>
+        <RefreshCw size={15} />
+        Réessayer
+      </button>
+    </div>
+  );
+}
+
+function FirstOrg({
+  onCreate,
+  consoleHref,
+}: {
+  onCreate: (name: string) => Promise<void>;
+  consoleHref?: string | undefined;
+}) {
+  const [busy, setBusy] = useState(false),
+    [error, setError] = useState("");
+  return (
+    <div className="mx-auto max-w-xl py-16 text-center">
+      <div className="mx-auto mb-6 w-fit">
+        <Mark />
+      </div>
+      <h1 className="text-4xl font-semibold tracking-[-.04em]">Quelle entreprise pilotes-tu ?</h1>
+      <p className="mt-3 text-[var(--bz-mute)]">
+        Un espace par activité. Tu pourras en ajouter d'autres et les voir toutes d'un regard.
+      </p>
+      <form
+        className="mx-auto mt-8 flex max-w-md gap-2 text-left"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          const name = String(new FormData(e.currentTarget).get("name")).trim();
+          setBusy(true);
+          setError("");
+          try {
+            await onCreate(name);
+          } catch (err) {
+            setError(errorText(err));
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        <div className="flex-1">
+          <Label text="Nom de l'activité">
+            <input
+              name="name"
+              required
+              maxLength={120}
+              className="bz-field"
+              placeholder="Ex. : Axium Studios"
+            />
+          </Label>
+        </div>
+        <button className="bz-btn bz-btn-signal self-end !py-[11px]" disabled={busy}>
+          Créer
+        </button>
+      </form>
+      <div className="mt-3">
+        <ErrorLine error={error} />
+      </div>
+      {consoleHref && (
+        <p className="mt-6 text-sm text-[var(--bz-faint)]">
+          Tu as un fichier de plan d'entreprise ?{" "}
+          <a className="underline" href={consoleHref}>
+            Importe-le depuis la console
+          </a>
+          .
+        </p>
+      )}
+    </div>
+  );
+}
+
+function AdvisorForm({
+  orgId,
+  advisor,
+  onKeep,
+}: {
+  orgId: string;
+  advisor: Advisor;
+  onKeep: (body: string) => Promise<void>;
+}) {
+  const [q, setQ] = useState(""),
+    [consent, setConsent] = useState(false),
+    [busy, setBusy] = useState(false),
+    [answer, setAnswer] = useState<{ advice: string; limited: boolean } | null>(null),
+    [error, setError] = useState("");
+  return (
+    <div className="space-y-4">
+      <p className="text-sm text-[var(--bz-mute)]">
+        L'IA lit les titres de tes objectifs et missions ouvertes, propose — et ne modifie rien.
+        L'appel peut consommer des crédits du service IA.
+      </p>
+      <Label text="Ta question">
+        <textarea
+          className="bz-field min-h-24"
+          value={q}
+          maxLength={2000}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Ex. : Sur quoi concentrer l'équipe cette semaine pour atteindre l'objectif clients ?"
+        />
+      </Label>
+      <label className="flex items-start gap-2 text-sm text-[var(--bz-mute)]">
+        <input
+          type="checkbox"
+          className="mt-1"
+          checked={consent}
+          onChange={(e) => setConsent(e.target.checked)}
+        />
+        J'autorise cet appel et son coût éventuel.
+      </label>
+      <button
+        type="button"
+        className="bz-btn bz-btn-primary"
+        disabled={busy || !consent || q.trim().length < 3}
+        onClick={async () => {
+          setBusy(true);
+          setError("");
+          setAnswer(null);
+          try {
+            setAnswer(await advisor(orgId, q));
+          } catch (e) {
+            setError(errorText(e));
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        <Sparkles size={15} />
+        {busy ? "Analyse…" : "Demander"}
+      </button>
+      {answer && (
+        <div className="space-y-3 rounded-2xl border border-[var(--bz-iris)]/30 bg-[var(--bz-iris)]/[.05] p-4">
+          <p className="whitespace-pre-wrap text-sm leading-relaxed">{answer.advice}</p>
+          {answer.limited && (
+            <p className="text-xs text-[var(--bz-faint)]">
+              Contexte partiel : 15 objectifs et 40 missions au maximum.
+            </p>
+          )}
+          <button
+            type="button"
+            className="bz-btn bz-btn-ghost !text-xs"
+            onClick={() =>
+              void onKeep("PROPOSITION IA — à arbitrer\n" + answer.advice).catch((e) =>
+                setError(errorText(e)),
+              )
+            }
+          >
+            Garder comme capture à arbitrer
+          </button>
+        </div>
+      )}
+      <ErrorLine error={error} />
+    </div>
+  );
+}

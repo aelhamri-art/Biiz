@@ -17,8 +17,10 @@ import { Route as AuthenticatedAppRouteImport } from './routes/_authenticated/ap
 import { Route as AuthenticatedDataRouteImport } from './routes/_authenticated/data'
 import { Route as AuthenticatedOsRouteImport } from './routes/_authenticated/os'
 import { Route as AuthenticatedSalesRouteImport } from './routes/_authenticated/sales'
+import { Route as OsDemoRouteImport } from './routes/os_.demo'
 import { Route as RCodeRouteImport } from './routes/r.$code'
 import { Route as SalesAuthRouteImport } from './routes/sales_.auth'
+import { Route as AuthenticatedOsNextRouteImport } from './routes/_authenticated/os_.next'
 import { Route as ApiPublicBiizDotjsRouteImport } from './routes/api/public/biiz[.]js'
 import { Route as ApiPublicTrackRouteImport } from './routes/api/public/track'
 import { Route as ApiPublicIngestSourceIdRouteImport } from './routes/api/public/ingest.$sourceId'
@@ -62,6 +64,11 @@ const AuthenticatedSalesRoute = AuthenticatedSalesRouteImport.update({
   path: '/sales',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const OsDemoRoute = OsDemoRouteImport.update({
+  id: '/os_/demo',
+  path: '/os/demo',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RCodeRoute = RCodeRouteImport.update({
   id: '/r/$code',
   path: '/r/$code',
@@ -71,6 +78,11 @@ const SalesAuthRoute = SalesAuthRouteImport.update({
   id: '/sales_/auth',
   path: '/sales/auth',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedOsNextRoute = AuthenticatedOsNextRouteImport.update({
+  id: '/os_/next',
+  path: '/os/next',
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const ApiPublicBiizDotjsRoute = ApiPublicBiizDotjsRouteImport.update({
   id: '/api/public/biiz.js',
@@ -96,8 +108,10 @@ export interface FileRoutesByFullPath {
   '/data': typeof AuthenticatedDataRoute
   '/os': typeof AuthenticatedOsRoute
   '/sales': typeof AuthenticatedSalesRoute
+  '/os/demo': typeof OsDemoRoute
   '/r/$code': typeof RCodeRoute
   '/sales/auth': typeof SalesAuthRoute
+  '/os/next': typeof AuthenticatedOsNextRoute
   '/api/public/biiz.js': typeof ApiPublicBiizDotjsRoute
   '/api/public/track': typeof ApiPublicTrackRoute
   '/api/public/ingest/$sourceId': typeof ApiPublicIngestSourceIdRoute
@@ -110,8 +124,10 @@ export interface FileRoutesByTo {
   '/data': typeof AuthenticatedDataRoute
   '/os': typeof AuthenticatedOsRoute
   '/sales': typeof AuthenticatedSalesRoute
+  '/os/demo': typeof OsDemoRoute
   '/r/$code': typeof RCodeRoute
   '/sales/auth': typeof SalesAuthRoute
+  '/os/next': typeof AuthenticatedOsNextRoute
   '/api/public/biiz.js': typeof ApiPublicBiizDotjsRoute
   '/api/public/track': typeof ApiPublicTrackRoute
   '/api/public/ingest/$sourceId': typeof ApiPublicIngestSourceIdRoute
@@ -126,8 +142,10 @@ export interface FileRoutesById {
   '/_authenticated/data': typeof AuthenticatedDataRoute
   '/_authenticated/os': typeof AuthenticatedOsRoute
   '/_authenticated/sales': typeof AuthenticatedSalesRoute
+  '/os_/demo': typeof OsDemoRoute
   '/r/$code': typeof RCodeRoute
   '/sales_/auth': typeof SalesAuthRoute
+  '/_authenticated/os_/next': typeof AuthenticatedOsNextRoute
   '/api/public/biiz.js': typeof ApiPublicBiizDotjsRoute
   '/api/public/track': typeof ApiPublicTrackRoute
   '/api/public/ingest/$sourceId': typeof ApiPublicIngestSourceIdRoute
@@ -142,8 +160,10 @@ export interface FileRouteTypes {
     | '/data'
     | '/os'
     | '/sales'
+    | '/os/demo'
     | '/r/$code'
     | '/sales/auth'
+    | '/os/next'
     | '/api/public/biiz.js'
     | '/api/public/track'
     | '/api/public/ingest/$sourceId'
@@ -156,8 +176,10 @@ export interface FileRouteTypes {
     | '/data'
     | '/os'
     | '/sales'
+    | '/os/demo'
     | '/r/$code'
     | '/sales/auth'
+    | '/os/next'
     | '/api/public/biiz.js'
     | '/api/public/track'
     | '/api/public/ingest/$sourceId'
@@ -171,8 +193,10 @@ export interface FileRouteTypes {
     | '/_authenticated/data'
     | '/_authenticated/os'
     | '/_authenticated/sales'
+    | '/os_/demo'
     | '/r/$code'
     | '/sales_/auth'
+    | '/_authenticated/os_/next'
     | '/api/public/biiz.js'
     | '/api/public/track'
     | '/api/public/ingest/$sourceId'
@@ -183,6 +207,7 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
   HadalMarketingRoute: typeof HadalMarketingRoute
+  OsDemoRoute: typeof OsDemoRoute
   RCodeRoute: typeof RCodeRoute
   SalesAuthRoute: typeof SalesAuthRoute
   ApiPublicBiizDotjsRoute: typeof ApiPublicBiizDotjsRoute
@@ -248,6 +273,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSalesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/os_/demo': {
+      id: '/os_/demo'
+      path: '/os/demo'
+      fullPath: '/os/demo'
+      preLoaderRoute: typeof OsDemoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/r/$code': {
       id: '/r/$code'
       path: '/r/$code'
@@ -261,6 +293,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/sales/auth'
       preLoaderRoute: typeof SalesAuthRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/os_/next': {
+      id: '/_authenticated/os_/next'
+      path: '/os/next'
+      fullPath: '/os/next'
+      preLoaderRoute: typeof AuthenticatedOsNextRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/api/public/biiz.js': {
       id: '/api/public/biiz.js'
@@ -291,6 +330,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedDataRoute: typeof AuthenticatedDataRoute
   AuthenticatedOsRoute: typeof AuthenticatedOsRoute
   AuthenticatedSalesRoute: typeof AuthenticatedSalesRoute
+  AuthenticatedOsNextRoute: typeof AuthenticatedOsNextRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
@@ -298,6 +338,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedDataRoute: AuthenticatedDataRoute,
   AuthenticatedOsRoute: AuthenticatedOsRoute,
   AuthenticatedSalesRoute: AuthenticatedSalesRoute,
+  AuthenticatedOsNextRoute: AuthenticatedOsNextRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
@@ -308,6 +349,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
   HadalMarketingRoute: HadalMarketingRoute,
+  OsDemoRoute: OsDemoRoute,
   RCodeRoute: RCodeRoute,
   SalesAuthRoute: SalesAuthRoute,
   ApiPublicBiizDotjsRoute: ApiPublicBiizDotjsRoute,

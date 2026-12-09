@@ -658,3 +658,48 @@
 .biiz-sales .aximus-pulse { box-shadow: 0 0 0 0 oklch(0.87 0.18 92 / 0.6); animation: aximus-pulse 1.8s ease-out infinite; }
 @keyframes aximus-pulse { to { box-shadow: 0 0 0 14px oklch(0.87 0.18 92 / 0); } }
 @media (prefers-reduced-motion: reduce) { .biiz-sales .aximus-pulse { animation: none; } }
+
+/* ─── BizOS — control tower. Scoped tokens: nothing here leaks into Marketing, Sales or HADAL. ─── */
+.bz-scope {
+  --bz-void: #06070a; --bz-deck: #0c0e12; --bz-panel: rgba(255,255,255,.028); --bz-panel-hi: rgba(255,255,255,.05);
+  --bz-line: rgba(255,255,255,.075); --bz-line-hi: rgba(255,255,255,.14);
+  --bz-ink: #eceef2; --bz-mute: #8a909b; --bz-faint: #565c67;
+  --bz-signal: #4ff0b4; --bz-amber: #ffb547; --bz-coral: #ff6b5b; --bz-iris: #9d8cff; --bz-sky: #6cc4ff;
+  color: var(--bz-ink); color-scheme: dark; font-feature-settings: "ss01","cv11";
+}
+.bizos {
+  min-height: 100vh;
+  background:
+    radial-gradient(1200px 600px at 78% -10%, rgba(79,240,180,.07), transparent 60%),
+    radial-gradient(900px 500px at -10% 10%, rgba(157,140,255,.06), transparent 60%),
+    var(--bz-void);
+}
+.bz-scope ::selection { background: rgba(79,240,180,.3); }
+.bz-scope .bz-num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: -.04em; }
+.bz-scope .bz-eyebrow { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: .16em; text-transform: uppercase; color: var(--bz-mute); }
+.bz-scope .bz-panel { position: relative; border: 1px solid var(--bz-line); background: linear-gradient(180deg, rgba(255,255,255,.035), transparent 40%), var(--bz-panel); border-radius: 22px; }
+.bz-scope .bz-hover { transition: border-color .2s, background .2s, transform .2s; }
+.bz-scope .bz-hover:hover { border-color: var(--bz-line-hi); background: var(--bz-panel-hi); }
+.bz-scope .bz-focus:focus-visible, .bz-scope button:focus-visible, .bz-scope a:focus-visible, .bz-scope [role=option]:focus-visible { outline: 2px solid var(--bz-signal); outline-offset: 2px; }
+.bz-scope .bz-btn { display:inline-flex; align-items:center; gap:8px; border-radius:999px; padding:9px 16px; font-size:13.5px; font-weight:600; transition: background .2s, opacity .2s, transform .1s; }
+.bz-scope .bz-btn:active { transform: scale(.98); }
+.bz-scope .bz-btn:disabled { opacity:.35; pointer-events:none; }
+.bz-scope .bz-btn-primary { background: var(--bz-ink); color: var(--bz-void); }
+.bz-scope .bz-btn-primary:hover { background: #fff; }
+.bz-scope .bz-btn-signal { background: var(--bz-signal); color: #032116; }
+.bz-scope .bz-btn-ghost { border:1px solid var(--bz-line-hi); color: var(--bz-ink); }
+.bz-scope .bz-btn-ghost:hover { background: var(--bz-panel-hi); }
+.bz-scope .bz-field { width:100%; border-radius:14px; border:1px solid var(--bz-line-hi); background: rgba(0,0,0,.35); padding:11px 14px; font-size:14px; color: var(--bz-ink); outline:none; transition: border-color .2s; }
+.bz-scope .bz-field:focus { border-color: var(--bz-signal); }
+.bz-scope .bz-field::placeholder { color: var(--bz-faint); }
+.bz-scope .bz-chip { display:inline-flex; align-items:center; gap:6px; border-radius:999px; border:1px solid var(--bz-line); padding:3px 9px; font-size:11px; color: var(--bz-mute); white-space:nowrap; }
+.bz-scope .bz-dock { border:1px solid var(--bz-line); background: rgba(12,14,18,.72); backdrop-filter: blur(18px) saturate(1.4); }
+.bz-scope .bz-track { position:relative; height:8px; border-radius:99px; background: rgba(255,255,255,.06); overflow:visible; }
+.bz-scope .bz-rise { animation: bz-rise .6s cubic-bezier(.2,.8,.2,1) both; }
+.bz-scope .bz-glow { box-shadow: 0 0 0 1px rgba(79,240,180,.35), 0 0 40px -8px rgba(79,240,180,.45); }
+.bz-scope .bz-scan { background: linear-gradient(90deg, transparent, rgba(79,240,180,.55), transparent); background-size: 200% 100%; animation: bz-scan 3.2s linear infinite; }
+@keyframes bz-rise { from { opacity:0; transform: translateY(10px); } to { opacity:1; transform:none; } }
+@keyframes bz-scan { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@keyframes bz-pulse { 0%,100% { opacity:.45; } 50% { opacity:1; } }
+.bz-scope .bz-pulse { animation: bz-pulse 2.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .bz-scope .bz-rise, .bz-scope .bz-scan, .bz-scope .bz-pulse { animation: none; } }
