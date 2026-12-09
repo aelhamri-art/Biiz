@@ -389,6 +389,28 @@ export type Database = {
           },
         ]
       }
+      biiz_companies: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          owner_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          owner_id?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          owner_id?: string
+        }
+        Relationships: []
+      }
       calendar_events: {
         Row: {
           content_id: string | null
@@ -1295,6 +1317,7 @@ export type Database = {
       }
       os_orgs: {
         Row: {
+          company_id: string | null
           created_at: string
           id: string
           name: string
@@ -1302,18 +1325,28 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          company_id?: string | null
           created_at?: string
           id?: string
           name: string
           owner_id?: string
         }
         Update: {
+          company_id?: string | null
           created_at?: string
           id?: string
           name?: string
           owner_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "os_orgs_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "biiz_companies"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       os_plan_changes: {
         Row: {
@@ -2424,6 +2457,7 @@ export type Database = {
         Row: {
           app: string
           cadence: NonNullable<Json>
+          company_id: string | null
           created_at: string
           created_by: string
           id: string
@@ -2433,6 +2467,7 @@ export type Database = {
         Insert: {
           app?: string
           cadence?: NonNullable<Json>
+          company_id?: string | null
           created_at?: string
           created_by?: string
           id?: string
@@ -2441,12 +2476,21 @@ export type Database = {
         Update: {
           app?: string
           cadence?: NonNullable<Json>
+          company_id?: string | null
           created_at?: string
           created_by?: string
           id?: string
           name?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "workspaces_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "biiz_companies"
+            referencedColumns: ["id"]
+          },
+        ]
       }
     }
     Views: {
@@ -2461,6 +2505,14 @@ export type Database = {
           _rejected: number
           _source: string
         }
+        Returns: undefined
+      }
+      biiz_create_company: {
+        Args: { _name: string; _spaces: string[] }
+        Returns: string
+      }
+      biiz_link_space: {
+        Args: { _company: string; _kind: string; _space: string }
         Returns: undefined
       }
       can_delete: { Args: { _ws: string }; Returns: boolean }
