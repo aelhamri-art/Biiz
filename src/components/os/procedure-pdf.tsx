@@ -21,6 +21,7 @@ async function loadPdf(orgId:string):Promise<Uint8Array<ArrayBuffer>|null> {
   if(!rows.length)return null;
   const chunks=rows.map(row=>JSON.parse(row.steps) as {index:number;total:number;sha256:string;data:string});
   const first=chunks[0];
+  if(!first)return null;
   if(first.total!==chunks.length||chunks.some((x,i)=>x.index!==i||x.total!==first.total||x.sha256!==first.sha256||typeof x.data!=="string"))throw new Error("Document incomplet ou corrompu.");
   const binary=atob(chunks.map(x=>x.data).join(""));
   if(binary.length>maxBytes||!binary.startsWith("%PDF-"))throw new Error("Document PDF invalide.");
@@ -43,7 +44,7 @@ export function ProcedurePdf({ orgId, owner }: {orgId:string; owner:boolean}) {
       const bytes=new Uint8Array(await file.arrayBuffer());
       const sha256=await digest(bytes);
       let binary="";
-      for(let i=0;i<bytes.length;i++)binary+=String.fromCharCode(bytes[i]);
+      for(let i=0;i<bytes.length;i++)binary+=String.fromCharCode(bytes[i]!);
       const encoded=btoa(binary);
       const total=Math.ceil(encoded.length/chunkSize);
       const records=Array.from({length:total},(_,index)=>({org_id:orgId,pole:pdfPole,version:1,title:PDF_RECORD_PREFIX+String(index).padStart(4,"0"),steps:JSON.stringify({index,total,sha256,data:encoded.slice(index*chunkSize,(index+1)*chunkSize)})}));
