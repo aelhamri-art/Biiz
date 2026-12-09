@@ -21,6 +21,14 @@ import {
 } from "@/lib/today";
 import type { TodayData } from "@/lib/today-data";
 import { MaximusBrief, MaximusDock, type MaximusAsk } from "./maximus";
+import { companyCards, spacesOf, suggestCompanies } from "@/lib/companies";
+import {
+  cardKey,
+  CompaniesBoard,
+  FileSpaces,
+  FirstCompany,
+  type CompanyActions,
+} from "./companies-board";
 
 export const SPACE_COLOR: Record<Space, string> = {
   vendre: "var(--bz-amber)",
@@ -64,6 +72,7 @@ export function TodayApp({
   banner,
   maximusDisabled,
   onSignOut,
+  actions,
 }: {
   userId: string;
   day: string;
@@ -72,6 +81,8 @@ export function TodayApp({
   banner?: ReactNode;
   maximusDisabled?: string | undefined;
   onSignOut?: (() => void) | undefined;
+  /** Live only: creating and filing companies. Absent in the demo. */
+  actions?: CompanyActions | undefined;
 }) {
   const q = useQuery({
     queryKey: ["biiz-today", userId, day],
@@ -83,7 +94,24 @@ export function TodayApp({
   const items = useMemo(() => (rows ? todayItems(rows, day) : []), [rows, day]);
   const spaces = useMemo(() => (rows ? availableSpaces(rows) : []), [rows]);
   const pulse = useMemo(() => (rows ? spacePulse(rows, day) : null), [rows, day]);
-  const shown = filter === "all" ? items : items.filter((i) => i.space === filter);
+  const [company, setCompany] = useState<string | null>(null);
+  // Companies show once the layer is installed (rows.companies is null before migration 0017).
+  const companiesOn = !!rows && rows.companies != null;
+  const cards = useMemo(
+    () => (rows && companiesOn ? companyCards(rows, items, day) : []),
+    [rows, companiesOn, items, day],
+  );
+  const suggestions = useMemo(
+    () => (rows && companiesOn ? suggestCompanies(spacesOf(rows)) : []),
+    [rows, companiesOn],
+  );
+  const inCompany = useMemo(() => {
+    const c = cards.find((x) => cardKey(x) === company);
+    return c ? new Set(c.spaces.map((s) => s.id)) : null;
+  }, [cards, company]);
+  const shown = items.filter(
+    (i) => (filter === "all" || i.space === filter) && (!inCompany || inCompany.has(i.spaceId)),
+  );
 
   return (
     <div className="bz-scope bizos pb-36">
@@ -151,9 +179,27 @@ export function TodayApp({
           <div className="bz-panel h-64 animate-pulse" aria-busy="true" />
         ) : (
           <>
+            {cards.length > 1 && (
+              <CompaniesBoard cards={cards} selected={company} onSelect={setCompany} />
+            )}
+            {actions && suggestions.length > 0 && cards.some((c) => !c.id) && (
+              <FileSpaces
+                suggestions={suggestions}
+                actions={actions}
+                onDone={() => void q.refetch()}
+              />
+            )}
             <section className="bz-panel bz-rise p-2 sm:p-3" style={{ animationDelay: ".05s" }}>
               <div className="flex flex-wrap items-center justify-between gap-2 px-3 pb-2 pt-3">
-                <h2 className="text-lg font-semibold tracking-tight">Maintenant</h2>
+                <h2 className="text-lg font-semibold tracking-tight">
+                  Maintenant
+                  {inCompany && (
+                    <span className="text-[var(--bz-mute)]">
+                      {" "}
+                      · {cards.find((x) => cardKey(x) === company)?.name}
+                    </span>
+                  )}
+                </h2>
                 {spaces.length > 1 && (
                   <div className="flex gap-1 overflow-x-auto">
                     {(["all", ...spaces] as const).map((s) => (
@@ -294,17 +340,21 @@ export function TodayApp({
                 })}
               </section>
             )}
-            {!spaces.length && (
-              <div className="bz-panel p-6 text-center">
-                <p className="font-medium">Aucun espace pour l'instant.</p>
-                <p className="mt-1 text-sm text-[var(--bz-mute)]">
-                  Demande une invitation, ou crée ta première activité dans{" "}
-                  <a className="underline" href="/os">
-                    Piloter
-                  </a>
-                  .
-                </p>
-              </div>
+            {!spaces.length && companiesOn && actions ? (
+              <FirstCompany actions={actions} onDone={() => void q.refetch()} />
+            ) : (
+              !spaces.length && (
+                <div className="bz-panel p-6 text-center">
+                  <p className="font-medium">Aucun espace pour l'instant.</p>
+                  <p className="mt-1 text-sm text-[var(--bz-mute)]">
+                    Demande une invitation, ou crée ta première activité dans{" "}
+                    <a className="underline" href="/os">
+                      Piloter
+                    </a>
+                    .
+                  </p>
+                </div>
+              )
             )}
           </>
         )}

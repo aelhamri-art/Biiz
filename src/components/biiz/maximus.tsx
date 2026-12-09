@@ -24,7 +24,14 @@ const SPACE_TONE: Record<string, string> = {
 };
 const tone = (space: string | null) =>
   space ? (SPACE_TONE[space.toLowerCase()] ?? "var(--bz-iris)") : "var(--bz-iris)";
-const errText = (e: unknown) => (e instanceof Error ? e.message : "Maximus est indisponible.");
+const errText = (e: unknown) => {
+  const m = e instanceof Error ? e.message : "";
+  if (/unauthori[sz]ed|invalid token|jwt|401/i.test(m))
+    return "Ta session a expiré : reconnecte-toi pour parler à Maximus.";
+  if (/402|429|credit|rate/i.test(m))
+    return "Maximus est saturé pour le moment. Réessaie dans quelques minutes.";
+  return m || "Maximus est indisponible.";
+};
 
 export function MaximusMark({
   size = 22,

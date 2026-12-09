@@ -13,7 +13,12 @@ export const SPACE_HREF: Record<Space, string> = {
   piloter: "/os",
 };
 
-export type WorkspaceRow = { id: string; name: string; app: string };
+export type WorkspaceRow = {
+  id: string;
+  name: string;
+  app: string;
+  company_id?: string | null | undefined;
+};
 export type NextActionRow = {
   id: string;
   workspace_id: string;
@@ -45,7 +50,12 @@ export type ContentRow = {
   platform: string | null;
   assignee_id: string | null;
 };
-export type OsOrgRow = { id: string; name: string; owner_id: string };
+export type OsOrgRow = {
+  id: string;
+  name: string;
+  owner_id: string;
+  company_id?: string | null | undefined;
+};
 export type OsTaskRow = {
   id: string;
   org_id: string;
@@ -67,11 +77,17 @@ export type TodayRows = {
   contents: ContentRow[];
   orgs: OsOrgRow[];
   osTasks: OsTaskRow[];
+  /** null when the companies layer is not installed in this database yet. */
+  companies?: { id: string; name: string; owner_id: string }[] | null | undefined;
+  /** The signed-in person's role in each workspace they belong to. */
+  roles?: { workspace_id: string; role: string }[] | undefined;
 };
 
 export type TodayItem = {
   id: string;
   space: Space;
+  /** The workspace or Piloter organisation the item belongs to. */
+  spaceId: string;
   title: string;
   detail: string;
   due: string | null;
@@ -119,6 +135,7 @@ export function todayItems(r: TodayRows, today: string, horizonDays = 2): TodayI
     items.push({
       id: "na:" + a.id,
       space: "vendre",
+      spaceId: a.workspace_id,
       title: a.label,
       detail: [account.get(a.account_id)?.name, dueLabel(a.next_action_date, today)]
         .filter(Boolean)
@@ -140,6 +157,7 @@ export function todayItems(r: TodayRows, today: string, horizonDays = 2): TodayI
     items.push({
       id: "tk:" + t.id,
       space: "faire-connaitre",
+      spaceId: t.workspace_id,
       title: t.title,
       detail: [
         t.status === "bloque" ? "bloquée" : "",
@@ -164,6 +182,7 @@ export function todayItems(r: TodayRows, today: string, horizonDays = 2): TodayI
     items.push({
       id: "ct:" + c.id,
       space: "faire-connaitre",
+      spaceId: c.workspace_id,
       title: (c.publish_date ? "Publier : " : "Finaliser : ") + c.title,
       detail: [c.platform, dueLabel(when, today)].filter(Boolean).join(" · "),
       due: when,
@@ -179,6 +198,7 @@ export function todayItems(r: TodayRows, today: string, horizonDays = 2): TodayI
       items.push({
         id: "os-v:" + t.id,
         space: "piloter",
+        spaceId: t.org_id,
         title: "Valider : " + t.title,
         detail: "preuve en attente de ton verdict",
         due: t.due_on,
@@ -201,6 +221,7 @@ export function todayItems(r: TodayRows, today: string, horizonDays = 2): TodayI
     items.push({
       id: "os:" + t.id,
       space: "piloter",
+      spaceId: t.org_id,
       title: t.title,
       detail: [
         t.status === "blocked" ? "bloquée" : t.status === "doing" ? "en cours" : "",

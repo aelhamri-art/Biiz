@@ -11,6 +11,14 @@ async function read<T>(q: PromiseLike<{ data: unknown; error: unknown }>): Promi
   return (data ?? []) as T[];
 }
 
+// The companies layer (migration 0017) may not be installed yet: read it when it is, never fail without it.
+async function readOptional<T>(
+  q: PromiseLike<{ data: unknown; error: unknown }>,
+): Promise<T[] | null> {
+  const { data, error } = await q;
+  return error ? null : ((data ?? []) as T[]);
+}
+
 export async function loadTodayRows(
   db: SupabaseClient,
   userId: string,
@@ -35,8 +43,15 @@ export async function loadTodayRows(
     stages,
     campaigns,
     goals,
+    companies,
+    roles,
   ] = await Promise.all([
-    read<TodayRows["workspaces"][number]>(db.from("workspaces").select("id,name,app")),
+    readOptional<TodayRows["workspaces"][number]>(
+      db.from("workspaces").select("id,name,app,company_id"),
+    ).then(
+      (rows) =>
+        rows ?? read<TodayRows["workspaces"][number]>(db.from("workspaces").select("id,name,app")),
+    ),
     read<TodayRows["nextActions"][number]>(
       db
         .from("sales_next_actions")
@@ -67,7 +82,12 @@ export async function loadTodayRows(
         .or(`publish_date.gte.${since},due_date.gte.${since}`)
         .limit(300),
     ),
-    read<TodayRows["orgs"][number]>(db.from("os_orgs").select("id,name,owner_id")),
+    readOptional<TodayRows["orgs"][number]>(
+      db.from("os_orgs").select("id,name,owner_id,company_id"),
+    ).then(
+      (rows) =>
+        rows ?? read<TodayRows["orgs"][number]>(db.from("os_orgs").select("id,name,owner_id")),
+    ),
     read<TodayRows["osTasks"][number]>(
       db
         .from("os_tasks")
@@ -81,6 +101,15 @@ export async function loadTodayRows(
     ),
     read<{ title: string; metric: string; due_on: string | null }>(
       db.from("os_goals").select("title,metric,due_on").limit(30),
+    ),
+    readOptional<{ id: string; name: string; owner_id: string }>(
+      db
+        .from("biiz_companies" as never)
+        .select("id,name,owner_id")
+        .order("created_at"),
+    ),
+    read<{ workspace_id: string; role: string }>(
+      db.from("workspace_members").select("workspace_id,role").eq("user_id", userId),
     ),
   ]);
   const accountIds = Array.from(new Set(nextActions.map((a) => a.account_id))).slice(0, 300);
@@ -102,5 +131,7 @@ export async function loadTodayRows(
     stages,
     campaigns,
     goals,
+    companies,
+    roles,
   };
 }

@@ -9,8 +9,16 @@ export function demoTodayRows(day: string): TodayData {
   return {
     userId: me,
     workspaces: [
-      { id: "w-s", name: "Livraison Express", app: "sales" },
-      { id: "w-m", name: "Maison Liane", app: "marketing" },
+      { id: "w-s", name: "Livraison Express", app: "sales", company_id: "c1" },
+      { id: "w-m", name: "Maison Liane", app: "marketing", company_id: "c2" },
+    ],
+    companies: [
+      { id: "c1", name: "Axium Studios", owner_id: me },
+      { id: "c2", name: "Maison Liane", owner_id: me },
+    ],
+    roles: [
+      { workspace_id: "w-s", role: "owner" },
+      { workspace_id: "w-m", role: "owner" },
     ],
     accounts: [
       { id: "a1", name: "Groupe Arpège", stage: "proposition" },
@@ -106,7 +114,7 @@ export function demoTodayRows(day: string): TodayData {
         assignee_id: null,
       },
     ],
-    orgs: [{ id: "o1", name: "Axium Studios", owner_id: me }],
+    orgs: [{ id: "o1", name: "Axium Studios", owner_id: me, company_id: "c1" }],
     osTasks: [
       {
         id: "m1",
