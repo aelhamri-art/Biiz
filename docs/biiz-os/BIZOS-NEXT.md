@@ -1,7 +1,7 @@
-# BizOS next — tour de contrôle (branche de démonstration)
+# BizOS — tour de contrôle
 
-Routes ajoutées, sans toucher à `/os` :
-- `/os/next` (authentifié) : la nouvelle expérience sur les **tables os_* existantes**, mêmes RLS, mêmes règles de transition. Aucune migration.
+Routes (l’ancienne interface reste à `/os/console`) :
+- `/os` (authentifié) : la nouvelle expérience sur les **tables os_* existantes**, mêmes RLS, mêmes règles de transition. Aucune migration.
 - `/os/demo` (public, noindex) : même interface sur un bac à sable en mémoire, données fictives, rien n'est envoyé à la base.
 
 ## Modèle
@@ -18,5 +18,5 @@ Ambition (objectif) → projet → mission → preuve → validation = victoire.
 ## Limites connues
 - Victoire du jour : cible mémorisée en localStorage (pas de colonne dédiée).
 - Exécutants : les victoires viennent de `updated_at` (os_audit réservé à la direction).
-- Équipe, finances, rituels, replanification tracée, import/export restent dans `/os` (lien « Console complète »).
-- `/os/next` non testé de bout en bout avec un vrai compte (aucun compte de test disponible) : build, types et tests unitaires seulement.
+- Équipe, finances, rituels, replanification tracée, import/export restent dans `/os/console` (lien « Console complète »).
+- `/os` non testé de bout en bout avec un vrai compte (aucun compte de test disponible) : build, types et tests unitaires seulement.

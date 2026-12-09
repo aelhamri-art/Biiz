@@ -1,11 +1,30 @@
+import { useMemo } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { OsApp } from "@/components/os/os-app";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { supabase } from "@/integrations/supabase/client";
+import { askOs } from "@/lib/os-assistant.functions";
+import { BizOsApp } from "@/components/bizos/bizos-app";
+import { liveBackend } from "@/components/bizos/backend";
 
+// BizOS: same os_* tables, RLS and transition rules as the console (/os/console). Only the experience changes.
 export const Route = createFileRoute("/_authenticated/os")({
-  head: () => ({ meta: [{ title: "BIIZ OS — Tour de contrôle" }, { name: "robots", content: "noindex,nofollow" }] }),
-  component: OsRoute,
+  head: () => ({
+    meta: [{ title: "BizOS — Tour de contrôle" }, { name: "robots", content: "noindex,nofollow" }],
+  }),
+  component: BizOsRoute,
 });
-function OsRoute() {
+
+function BizOsRoute() {
   const { user } = Route.useRouteContext();
-  return <OsApp userId={user.id} />;
+  const backend = useMemo(
+    () => liveBackend(supabase as unknown as SupabaseClient, user.id),
+    [user.id],
+  );
+  return (
+    <BizOsApp
+      backend={backend}
+      consoleHref="/os/console"
+      advisor={(orgId, question) => askOs({ data: { orgId, question, consent: true } })}
+    />
+  );
 }

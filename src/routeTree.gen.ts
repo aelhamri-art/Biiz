@@ -20,7 +20,7 @@ import { Route as AuthenticatedSalesRouteImport } from './routes/_authenticated/
 import { Route as OsDemoRouteImport } from './routes/os_.demo'
 import { Route as RCodeRouteImport } from './routes/r.$code'
 import { Route as SalesAuthRouteImport } from './routes/sales_.auth'
-import { Route as AuthenticatedOsNextRouteImport } from './routes/_authenticated/os_.next'
+import { Route as AuthenticatedOsConsoleRouteImport } from './routes/_authenticated/os_.console'
 import { Route as ApiPublicBiizDotjsRouteImport } from './routes/api/public/biiz[.]js'
 import { Route as ApiPublicTrackRouteImport } from './routes/api/public/track'
 import { Route as ApiPublicIngestSourceIdRouteImport } from './routes/api/public/ingest.$sourceId'
@@ -79,9 +79,9 @@ const SalesAuthRoute = SalesAuthRouteImport.update({
   path: '/sales/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AuthenticatedOsNextRoute = AuthenticatedOsNextRouteImport.update({
-  id: '/os_/next',
-  path: '/os/next',
+const AuthenticatedOsConsoleRoute = AuthenticatedOsConsoleRouteImport.update({
+  id: '/os_/console',
+  path: '/os/console',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const ApiPublicBiizDotjsRoute = ApiPublicBiizDotjsRouteImport.update({
@@ -111,7 +111,7 @@ export interface FileRoutesByFullPath {
   '/os/demo': typeof OsDemoRoute
   '/r/$code': typeof RCodeRoute
   '/sales/auth': typeof SalesAuthRoute
-  '/os/next': typeof AuthenticatedOsNextRoute
+  '/os/console': typeof AuthenticatedOsConsoleRoute
   '/api/public/biiz.js': typeof ApiPublicBiizDotjsRoute
   '/api/public/track': typeof ApiPublicTrackRoute
   '/api/public/ingest/$sourceId': typeof ApiPublicIngestSourceIdRoute
@@ -127,7 +127,7 @@ export interface FileRoutesByTo {
   '/os/demo': typeof OsDemoRoute
   '/r/$code': typeof RCodeRoute
   '/sales/auth': typeof SalesAuthRoute
-  '/os/next': typeof AuthenticatedOsNextRoute
+  '/os/console': typeof AuthenticatedOsConsoleRoute
   '/api/public/biiz.js': typeof ApiPublicBiizDotjsRoute
   '/api/public/track': typeof ApiPublicTrackRoute
   '/api/public/ingest/$sourceId': typeof ApiPublicIngestSourceIdRoute
@@ -145,7 +145,7 @@ export interface FileRoutesById {
   '/os_/demo': typeof OsDemoRoute
   '/r/$code': typeof RCodeRoute
   '/sales_/auth': typeof SalesAuthRoute
-  '/_authenticated/os_/next': typeof AuthenticatedOsNextRoute
+  '/_authenticated/os_/console': typeof AuthenticatedOsConsoleRoute
   '/api/public/biiz.js': typeof ApiPublicBiizDotjsRoute
   '/api/public/track': typeof ApiPublicTrackRoute
   '/api/public/ingest/$sourceId': typeof ApiPublicIngestSourceIdRoute
@@ -163,7 +163,7 @@ export interface FileRouteTypes {
     | '/os/demo'
     | '/r/$code'
     | '/sales/auth'
-    | '/os/next'
+    | '/os/console'
     | '/api/public/biiz.js'
     | '/api/public/track'
     | '/api/public/ingest/$sourceId'
@@ -179,7 +179,7 @@ export interface FileRouteTypes {
     | '/os/demo'
     | '/r/$code'
     | '/sales/auth'
-    | '/os/next'
+    | '/os/console'
     | '/api/public/biiz.js'
     | '/api/public/track'
     | '/api/public/ingest/$sourceId'
@@ -196,7 +196,7 @@ export interface FileRouteTypes {
     | '/os_/demo'
     | '/r/$code'
     | '/sales_/auth'
-    | '/_authenticated/os_/next'
+    | '/_authenticated/os_/console'
     | '/api/public/biiz.js'
     | '/api/public/track'
     | '/api/public/ingest/$sourceId'
@@ -294,11 +294,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SalesAuthRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_authenticated/os_/next': {
-      id: '/_authenticated/os_/next'
-      path: '/os/next'
-      fullPath: '/os/next'
-      preLoaderRoute: typeof AuthenticatedOsNextRouteImport
+    '/_authenticated/os_/console': {
+      id: '/_authenticated/os_/console'
+      path: '/os/console'
+      fullPath: '/os/console'
+      preLoaderRoute: typeof AuthenticatedOsConsoleRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/api/public/biiz.js': {
@@ -330,7 +330,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedDataRoute: typeof AuthenticatedDataRoute
   AuthenticatedOsRoute: typeof AuthenticatedOsRoute
   AuthenticatedSalesRoute: typeof AuthenticatedSalesRoute
-  AuthenticatedOsNextRoute: typeof AuthenticatedOsNextRoute
+  AuthenticatedOsConsoleRoute: typeof AuthenticatedOsConsoleRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
@@ -338,7 +338,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedDataRoute: AuthenticatedDataRoute,
   AuthenticatedOsRoute: AuthenticatedOsRoute,
   AuthenticatedSalesRoute: AuthenticatedSalesRoute,
-  AuthenticatedOsNextRoute: AuthenticatedOsNextRoute,
+  AuthenticatedOsConsoleRoute: AuthenticatedOsConsoleRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =

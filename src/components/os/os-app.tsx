@@ -160,6 +160,6 @@ export function OsApp({userId}:{userId:string}) {
   </>}
   </>}
   </>}
-  <footer className="border-t py-4 text-xs text-muted-foreground">BIIZ OS · Espace authentifié · Fondation en recette</footer>
+  <footer className="border-t py-4 text-xs text-muted-foreground"><a href="/os" className="underline">← Retour à BizOS</a> · Console complète : équipe, finances, rituels, import, export</footer>
   </main></div>;
 }

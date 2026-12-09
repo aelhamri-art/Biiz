@@ -143,7 +143,7 @@ export function BizOsApp({
       <header className="sticky top-0 z-40 px-3 pt-3 sm:px-5">
         <div className="bz-dock mx-auto flex max-w-[1440px] items-center gap-2 rounded-[22px] px-3 py-2 sm:gap-3 sm:px-4">
           <a
-            href={backend.mode === "live" ? "/os/next" : "/os/demo"}
+            href={backend.mode === "live" ? "/os" : "/os/demo"}
             className="flex shrink-0 items-center gap-2.5 pr-1"
             aria-label="BizOS"
           >
