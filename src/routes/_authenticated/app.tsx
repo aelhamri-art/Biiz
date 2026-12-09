@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { CreateReveal } from "@/components/biiz/create-reveal";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import QRCode from "qrcode";
@@ -168,8 +169,8 @@ function AppPage() {
   }
 
   const linksSection = wsId ? (
-    <div>
-                <NewLinkForm wsId={wsId} onCreated={() => void reloadLinks()} />
+    <div className="mt-6">
+                <CreateReveal label="Nouveau lien tracké" startOpen={links.isSuccess && links.data.length === 0}>{(close) => <NewLinkForm wsId={wsId} onCreated={() => { close(); void reloadLinks(); }} />}</CreateReveal>
                 <div className="mt-6 flex items-center justify-end gap-2 text-sm text-muted-foreground">
                   <Switch id="arch" checked={showArchived} onCheckedChange={setShowArchived} />
                   <label htmlFor="arch">Afficher les archivés</label>
@@ -201,7 +202,7 @@ function AppPage() {
                           </tr>
                         );
                       })}
-                      {visible.length === 0 && <tr><td colSpan={5} className="px-4 py-10 text-center text-muted-foreground">Aucun lien. Créez-en un ci-dessus.</td></tr>}
+                      {visible.length === 0 && <tr><td colSpan={5} className="px-4 py-10 text-center text-muted-foreground">Aucun lien. Créez-en un avec « Nouveau lien tracké ».</td></tr>}
                     </tbody>
                   </table>
                 </div>
@@ -361,7 +362,7 @@ function NewLinkForm({ wsId, onCreated }: { wsId: string; onCreated: () => void 
   }
 
   return (
-    <form onSubmit={submit} className="biiz-editor mt-6">
+    <form onSubmit={submit} className="biiz-editor">
       <p className="text-sm font-medium">Nouveau lien tracké</p>
       <div className="mt-4 grid gap-4 md:grid-cols-6">
         <div className="space-y-1.5 md:col-span-2"><Label>Nom</Label><Input required placeholder="Flyer A6 LTZ" value={name} onChange={(e) => setName(e.target.value)} /></div>

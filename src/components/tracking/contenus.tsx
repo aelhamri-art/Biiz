@@ -1,4 +1,5 @@
 import { Plus, Trash2, LayoutGrid, List, Upload, Link2, Megaphone } from "lucide-react";
+import { CreateReveal } from "@/components/biiz/create-reveal";
 import type { TablesUpdate } from "@/integrations/supabase/types";
 import { useMemo, useRef, useState } from "react";
 import { format } from "date-fns";
@@ -65,7 +66,7 @@ export function ContenusPanel({ wsId, m }: { wsId: string; m: MarketingData }) {
 
   return (
     <div className="space-y-4">
-      <NewContentForm wsId={wsId} m={m} onCreated={reload} />
+      <CreateReveal label="Nouveau contenu" startOpen={m.contents.isSuccess && (m.contents.data?.length ?? 0) === 0}>{(close) => <NewContentForm wsId={wsId} m={m} onCreated={() => { close(); reload(); }} />}</CreateReveal>
       <div className="biiz-filters flex flex-wrap items-center gap-2">
         <Select value={campaign} onValueChange={setCampaign}>
           <SelectTrigger className="h-9 w-full sm:w-64" aria-label="Filtrer par campagne"><SelectValue /></SelectTrigger>

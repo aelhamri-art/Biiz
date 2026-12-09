@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { CreateReveal } from "@/components/biiz/create-reveal";
 import { Plus, Target } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -28,8 +29,8 @@ export function CampagnesPanel({ wsId, m }: { wsId: string; m: MarketingData }) 
   const list = m.campaigns.data ?? [];
   return (
     <div className="space-y-4">
-      <CampaignForm wsId={wsId} onSaved={() => m.reload("campaigns")} />
-      {list.length === 0 && <p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">Aucune campagne. Créez-en une ci-dessus, ex. « HADAL — Lancement App — M01 ».</p>}
+      <CreateReveal label="Nouvelle campagne" startOpen={m.campaigns.isSuccess && list.length === 0}>{(close) => <CampaignForm wsId={wsId} onSaved={() => { close(); m.reload("campaigns"); }} />}</CreateReveal>
+      {list.length === 0 && <p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">Aucune campagne. Créez-en une avec « Nouvelle campagne », ex. « HADAL — Lancement App — M01 ».</p>}
       <ul className="grid gap-3 md:grid-cols-2">
         {list.map((c) => {
           const r = agg.byCampaign.get(c.id);
