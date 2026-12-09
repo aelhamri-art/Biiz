@@ -79,15 +79,21 @@ export function SalesApp() {
     const { data, error } = await supabase.from("workspaces").select("id,name").eq("app", "sales").order("created_at");
     if (error) throw error; return data;
   } });
+  // Every screen has an address: /sales?zone=<zone>&ws=<workspace>&account=<account>.
+  const [entry] = useState(() => new URLSearchParams(typeof window === "undefined" ? "" : window.location.search));
   const [wsId, setWsId] = useState<string | null>(null);
-  const [zone, setZone] = useState<Zone>("today");
+  const [zone, setZone] = useState<Zone>(() => {
+    const z = entry.get("zone");
+    return ZONES.some((x) => x.id === z) ? (z as Zone) : "today";
+  });
   const [focusId, setFocusId] = useState<string | null>(null);
   const [newOpen, setNewOpen] = useState(false);
-  const [detailId, setDetailId] = useState<string | null>(null);
+  const [detailId, setDetailId] = useState<string | null>(() => entry.get("account"));
 
   useEffect(() => {
     if (wsId || !ws.data?.length) return;
-    const saved = localStorage.getItem("biiz:sales:ws");
+    const wanted = entry.get("ws");
+    const saved = ws.data.some((w) => w.id === wanted) ? wanted : localStorage.getItem("biiz:sales:ws");
     setWsId(ws.data.find((w) => w.id === saved)?.id ?? ws.data[0]?.id ?? null);
   }, [ws.data, wsId]);
   useEffect(() => { if (wsId) localStorage.setItem("biiz:sales:ws", wsId); }, [wsId]);
@@ -113,6 +119,11 @@ export function SalesApp() {
   const s = useSales(wsId);
   const refresh = () => qc.invalidateQueries({ queryKey: ["sales", wsId] });
   const go = (z: Zone) => { setZone(z); window.scrollTo({ top: 0 }); };
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    url.search = zone === "today" ? "" : `?zone=${zone}`;
+    window.history.replaceState(window.history.state, "", url);
+  }, [zone]);
   const startCall = (id: string) => { setFocusId(id); setDetailId(null); go("call"); };
   useEffect(() => {
     if (!wsId) return;

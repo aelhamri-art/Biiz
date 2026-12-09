@@ -447,7 +447,7 @@ export function BizOsApp({
             )}
           </Modal>
           {advisor && (
-            <Modal open={asking} onOpenChange={setAsking} title="Avis IA de direction">
+            <Modal open={asking} onOpenChange={setAsking} title="Maximus · avis de direction">
               <AdvisorForm
                 orgId={s.org.id}
                 advisor={advisor}
@@ -608,7 +608,7 @@ function AdvisorForm({
   return (
     <div className="space-y-4">
       <p className="text-sm text-[var(--bz-mute)]">
-        L'IA lit les titres de tes objectifs et missions ouvertes, propose — et ne modifie rien.
+        Maximus lit les titres de tes objectifs et missions ouvertes, propose — et ne modifie rien.
         L'appel peut consommer des crédits du service IA.
       </p>
       <Label text="Ta question">
@@ -661,7 +661,7 @@ function AdvisorForm({
             type="button"
             className="bz-btn bz-btn-ghost !text-xs"
             onClick={() =>
-              void onKeep("PROPOSITION IA — à arbitrer\n" + answer.advice).catch((e) =>
+              void onKeep("PROPOSITION MAXIMUS — à arbitrer\n" + answer.advice).catch((e) =>
                 setError(errorText(e)),
               )
             }

@@ -215,7 +215,7 @@ export function Palette({
                     className={item + " data-[disabled=true]:opacity-40"}
                   >
                     <Row icon={<Sparkles size={16} />}>
-                      {canAsk ? "Demander un avis à l'IA" : "Avis IA — indisponible en démo"}
+                      {canAsk ? "Demander un avis à Maximus" : "Maximus — indisponible en démo"}
                     </Row>
                   </Command.Item>
                 )}

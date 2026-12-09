@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { askOs } from "@/lib/os-assistant.functions";
 import { BizOsApp } from "@/components/bizos/bizos-app";
 import { liveBackend } from "@/components/bizos/backend";
+import { MaximusOrb } from "@/components/biiz/maximus-orb";
 
 // BizOS: same os_* tables, RLS and transition rules as the console (/os/console). Only the experience changes.
 export const Route = createFileRoute("/_authenticated/os")({
@@ -21,11 +22,14 @@ function BizOsRoute() {
     [user.id],
   );
   return (
-    <BizOsApp
-      backend={backend}
-      consoleHref="/os/console"
-      homeHref="/aujourdhui"
-      advisor={(orgId, question) => askOs({ data: { orgId, question, consent: true } })}
-    />
+    <>
+      <BizOsApp
+        backend={backend}
+        consoleHref="/os/console"
+        homeHref="/aujourdhui"
+        advisor={(orgId, question) => askOs({ data: { orgId, question, consent: true } })}
+      />
+      <MaximusOrb userId={user.id} />
+    </>
   );
 }

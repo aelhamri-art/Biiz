@@ -31,6 +31,11 @@ function AuthPage() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
+    const root = document.documentElement;
+    root.dataset["biizTheme"] = "night";
+    return () => { delete root.dataset["biizTheme"]; };
+  }, []);
+  useEffect(() => {
     const go = () => {
       let next: string | null = null;
       try { next = sessionStorage.getItem("biiz:next"); sessionStorage.removeItem("biiz:next"); } catch { /* ignore */ }

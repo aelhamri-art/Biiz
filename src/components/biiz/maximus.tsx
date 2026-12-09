@@ -234,11 +234,14 @@ export function MaximusDock({
   day,
   ask,
   disabledReason,
+  variant = "bar",
 }: {
   userId: string;
   day: string;
   ask: MaximusAsk;
   disabledReason?: string | undefined;
+  /** "bar": full ask bar (home). "orb": a floating button inside the other spaces. */
+  variant?: "bar" | "orb" | undefined;
 }) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState("");
@@ -298,46 +301,59 @@ export function MaximusDock({
 
   return (
     <>
-      <div
-        className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(12px,env(safe-area-inset-bottom))] pt-6 sm:px-5"
-        style={{ background: "linear-gradient(to top, var(--bz-void) 35%, transparent)" }}
-      >
-        <form
-          onSubmit={submit}
-          className="bz-dock pointer-events-auto mx-auto flex max-w-2xl items-center gap-2 rounded-full p-1.5 pl-3 shadow-[0_20px_60px_-15px_rgba(0,0,0,.9)]"
-          style={{ borderColor: "rgba(157,140,255,.3)" }}
-        >
+      {variant === "orb" ? (
+        <span className="bz-scope">
           <button
             type="button"
             onClick={() => setOpen(true)}
-            aria-label="Ouvrir Maximus"
-            className="shrink-0"
-          >
-            <MaximusMark size={24} thinking={busy} />
-          </button>
-          <input
             aria-label="Demander à Maximus"
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            onFocus={() => {
-              if (turns.length) setOpen(true);
-            }}
-            maxLength={MAXIMUS_LIMITS.questionChars}
-            disabled={!!disabledReason}
-            placeholder={disabledReason ? "Maximus indisponible ici" : "Demande à Maximus…"}
-            className="min-w-0 flex-1 bg-transparent py-2 text-[15px] text-white outline-none placeholder:text-[var(--bz-faint)] disabled:opacity-50"
-          />
-          <button
-            type="submit"
-            aria-label="Envoyer"
-            disabled={!draft.trim() || busy || !!disabledReason}
-            className="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--bz-ink)] text-black transition disabled:opacity-25"
+            title="Demander à Maximus"
+            className="fixed bottom-[max(20px,env(safe-area-inset-bottom))] right-5 z-40 grid size-14 place-items-center rounded-full border border-[rgba(157,140,255,.35)] bg-[#0b0d12] shadow-[0_18px_50px_-12px_rgba(0,0,0,.85),0_0_0_6px_rgba(157,140,255,.08)] transition hover:scale-105"
           >
-            <ArrowUp size={17} />
+            <MaximusMark size={30} thinking={busy} />
           </button>
-        </form>
-      </div>
-
+        </span>
+      ) : (
+        <div
+          className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(12px,env(safe-area-inset-bottom))] pt-6 sm:px-5"
+          style={{ background: "linear-gradient(to top, var(--bz-void) 35%, transparent)" }}
+        >
+          <form
+            onSubmit={submit}
+            className="bz-dock pointer-events-auto mx-auto flex max-w-2xl items-center gap-2 rounded-full p-1.5 pl-3 shadow-[0_20px_60px_-15px_rgba(0,0,0,.9)]"
+            style={{ borderColor: "rgba(157,140,255,.3)" }}
+          >
+            <button
+              type="button"
+              onClick={() => setOpen(true)}
+              aria-label="Ouvrir Maximus"
+              className="shrink-0"
+            >
+              <MaximusMark size={24} thinking={busy} />
+            </button>
+            <input
+              aria-label="Demander à Maximus"
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onFocus={() => {
+                if (turns.length) setOpen(true);
+              }}
+              maxLength={MAXIMUS_LIMITS.questionChars}
+              disabled={!!disabledReason}
+              placeholder={disabledReason ? "Maximus indisponible ici" : "Demande à Maximus…"}
+              className="min-w-0 flex-1 bg-transparent py-2 text-[15px] text-white outline-none placeholder:text-[var(--bz-faint)] disabled:opacity-50"
+            />
+            <button
+              type="submit"
+              aria-label="Envoyer"
+              disabled={!draft.trim() || busy || !!disabledReason}
+              className="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--bz-ink)] text-black transition disabled:opacity-25"
+            >
+              <ArrowUp size={17} />
+            </button>
+          </form>
+        </div>
+      )}
       <D.Root open={open} onOpenChange={setOpen}>
         <D.Portal>
           <D.Overlay className="fixed inset-0 z-50 bg-black/60 backdrop-blur-[3px] data-[state=open]:animate-in data-[state=open]:fade-in-0" />

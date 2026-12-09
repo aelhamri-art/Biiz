@@ -126,7 +126,7 @@ export function todayItems(r: TodayRows, today: string, horizonDays = 2): TodayI
       due: a.next_action_date,
       late,
       weight: (late ? 60 : a.next_action_date === today ? 45 : 10) + 5,
-      href: "/sales",
+      href: `/sales?ws=${a.workspace_id}&account=${a.account_id}`,
     });
   }
   for (const t of r.tasks) {
@@ -152,7 +152,7 @@ export function todayItems(r: TodayRows, today: string, horizonDays = 2): TodayI
       weight:
         (late ? 55 : t.due_date === today ? 40 : t.due_date ? 8 : 2) +
         (t.status === "bloque" ? 10 : 0),
-      href: "/app",
+      href: `/app?v=produire&s=taches&w=${t.workspace_id}`,
     });
   }
   for (const c of r.contents) {
@@ -169,7 +169,7 @@ export function todayItems(r: TodayRows, today: string, horizonDays = 2): TodayI
       due: when,
       late,
       weight: late ? 58 : when === today ? 48 : 9,
-      href: "/app",
+      href: `/app?v=produire&s=contenus&w=${c.workspace_id}`,
     });
   }
   const owned = new Set(r.orgs.filter((o) => o.owner_id === r.userId).map((o) => o.id));

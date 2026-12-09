@@ -96,6 +96,7 @@ describe("todayItems", () => {
     expect(items.map((i) => i.title)).toEqual(["Rappeler", "Créée par moi, sans responsable"]);
     expect(items[0]?.late).toBe(true);
     expect(items[0]?.detail).toContain("Arpège");
+    expect(items[0]?.href).toBe("/sales?ws=w&account=a1");
   });
 
   it("turns submitted missions of orgs I own into verdicts, and hides others' missions", () => {

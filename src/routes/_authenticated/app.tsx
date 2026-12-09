@@ -31,6 +31,7 @@ import { PerformancePanel } from "@/components/marketing/performance";
 import { StoriesPanel } from "@/components/marketing/stories";
 import { TournagesPanel } from "@/components/marketing/tournages";
 import { DataApp } from "@/components/data/data-app";
+import { MaximusOrb } from "@/components/biiz/maximus-orb";
 
 export const Route = createFileRoute("/_authenticated/app")({
   head: () => ({
@@ -43,11 +44,12 @@ export const Route = createFileRoute("/_authenticated/app")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  validateSearch: (raw: Record<string, unknown>): { v?: View; s?: string } => {
-    const rv = raw["v"], rs = raw["s"];
+  validateSearch: (raw: Record<string, unknown>): { v?: View; s?: string; w?: string } => {
+    const rv = raw["v"], rs = raw["s"], rw = raw["w"];
+    const w = typeof rw === "string" && /^[0-9a-f-]{36}$/i.test(rw) ? rw : undefined;
     const v = typeof rv === "string" && (VIEW_IDS as readonly string[]).includes(rv) ? (rv as View) : undefined;
     const s = typeof rs === "string" && /^[a-z-]{2,20}$/.test(rs) ? rs : undefined;
-    return { ...(v ? { v } : {}), ...(s ? { s } : {}) };
+    return { ...(v ? { v } : {}), ...(s ? { s } : {}), ...(w ? { w } : {}) };
   },
   component: AppPage,
 });
@@ -79,6 +81,7 @@ function AppPage() {
   const [editLink, setEditLink] = useState<TLink | null>(null);
   const [showArchived, setShowArchived] = useState(false);
   const search = Route.useSearch();
+  const { user } = Route.useRouteContext();
   const view: View = search.v ?? "synthese";
   const sub = search.s && SUBS[view].includes(search.s) ? search.s : SUBS[view][0]!;
   useEffect(() => {
@@ -100,7 +103,7 @@ function AppPage() {
   });
 
   useEffect(() => {
-    if (!wsId && ws.data?.[0]) setWsId(ws.data[0].id);
+    if (!wsId && ws.data?.[0]) setWsId((ws.data.find((w) => w.id === search.w) ?? ws.data[0]).id);
   }, [ws.data, wsId]);
 
   const links = useQuery({
@@ -317,6 +320,7 @@ function AppPage() {
         ) : null}
       </main>
       <BiizFooter className="biiz-credit--line" />
+      <MaximusOrb userId={user.id} />
       <QrDialog link={qrLink} onClose={() => setQrLink(null)} />
       <EditDialog link={editLink} onClose={() => setEditLink(null)} onSaved={() => { setEditLink(null); void reloadLinks(); }} />
     </div>
