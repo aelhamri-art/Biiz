@@ -167,7 +167,7 @@ begin
           'agent-' || agent_user || '@agents.biiz.invalid',
           jsonb_build_object('provider', 'biiz-agent', 'providers', jsonb_build_array('biiz-agent'), 'biiz_agent', true),
           jsonb_build_object('name', n, 'biiz_agent', true),
-          'infinity', now(), now());
+          '2999-12-31 00:00:00+00', now(), now());
   insert into public.os_agents (org_id, name, user_id, scopes, token_prefix, token_hash, created_by, expires_at)
   values (_org, n, agent_user, coalesce(_scopes, array['read']), prefix, encode(extensions.digest(token, 'sha256'), 'hex'), uid, _expires_at)
   returning id into aid;

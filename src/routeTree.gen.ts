@@ -13,6 +13,9 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as HadalMarketingRouteImport } from './routes/hadal-marketing'
+import { Route as DotwellKnownOauthAuthorizationServerRouteImport } from './routes/[.]well-known/oauth-authorization-server'
+import { Route as DotwellKnownOauthProtectedResourceRouteImport } from './routes/[.]well-known/oauth-protected-resource'
+import { Route as DotwellKnownOpenidConfigurationRouteImport } from './routes/[.]well-known/openid-configuration'
 import { Route as AuthenticatedAppRouteImport } from './routes/_authenticated/app'
 import { Route as AuthenticatedAujourdhuiRouteImport } from './routes/_authenticated/aujourdhui'
 import { Route as AuthenticatedDataRouteImport } from './routes/_authenticated/data'
@@ -22,8 +25,13 @@ import { Route as AujourdhuiDemoRouteImport } from './routes/aujourdhui_.demo'
 import { Route as OsDemoRouteImport } from './routes/os_.demo'
 import { Route as RCodeRouteImport } from './routes/r.$code'
 import { Route as SalesAuthRouteImport } from './routes/sales_.auth'
+import { Route as DotwellKnownOauthAuthorizationServerSplatRouteImport } from './routes/[.]well-known/oauth-authorization-server.$'
+import { Route as DotwellKnownOauthProtectedResourceSplatRouteImport } from './routes/[.]well-known/oauth-protected-resource.$'
+import { Route as AuthenticatedOauthAuthorizeRouteImport } from './routes/_authenticated/oauth.authorize'
 import { Route as AuthenticatedOsConsoleRouteImport } from './routes/_authenticated/os_.console'
 import { Route as ApiAgentMcpRouteImport } from './routes/api/agent/mcp'
+import { Route as ApiOauthRegisterRouteImport } from './routes/api/oauth/register'
+import { Route as ApiOauthTokenRouteImport } from './routes/api/oauth/token'
 import { Route as ApiPublicBiizDotjsRouteImport } from './routes/api/public/biiz[.]js'
 import { Route as ApiPublicTrackRouteImport } from './routes/api/public/track'
 import { Route as ApiAgentV1ActionRouteImport } from './routes/api/agent/v1.$action'
@@ -48,6 +56,24 @@ const HadalMarketingRoute = HadalMarketingRouteImport.update({
   path: '/hadal-marketing',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DotwellKnownOauthAuthorizationServerRoute =
+  DotwellKnownOauthAuthorizationServerRouteImport.update({
+    id: '/.well-known/oauth-authorization-server',
+    path: '/.well-known/oauth-authorization-server',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const DotwellKnownOauthProtectedResourceRoute =
+  DotwellKnownOauthProtectedResourceRouteImport.update({
+    id: '/.well-known/oauth-protected-resource',
+    path: '/.well-known/oauth-protected-resource',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const DotwellKnownOpenidConfigurationRoute =
+  DotwellKnownOpenidConfigurationRouteImport.update({
+    id: '/.well-known/openid-configuration',
+    path: '/.well-known/openid-configuration',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AuthenticatedAppRoute = AuthenticatedAppRouteImport.update({
   id: '/app',
   path: '/app',
@@ -93,6 +119,24 @@ const SalesAuthRoute = SalesAuthRouteImport.update({
   path: '/sales/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DotwellKnownOauthAuthorizationServerSplatRoute =
+  DotwellKnownOauthAuthorizationServerSplatRouteImport.update({
+    id: '/$',
+    path: '/$',
+    getParentRoute: () => DotwellKnownOauthAuthorizationServerRoute,
+  } as any)
+const DotwellKnownOauthProtectedResourceSplatRoute =
+  DotwellKnownOauthProtectedResourceSplatRouteImport.update({
+    id: '/$',
+    path: '/$',
+    getParentRoute: () => DotwellKnownOauthProtectedResourceRoute,
+  } as any)
+const AuthenticatedOauthAuthorizeRoute =
+  AuthenticatedOauthAuthorizeRouteImport.update({
+    id: '/oauth/authorize',
+    path: '/oauth/authorize',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedOsConsoleRoute = AuthenticatedOsConsoleRouteImport.update({
   id: '/os_/console',
   path: '/os/console',
@@ -101,6 +145,16 @@ const AuthenticatedOsConsoleRoute = AuthenticatedOsConsoleRouteImport.update({
 const ApiAgentMcpRoute = ApiAgentMcpRouteImport.update({
   id: '/api/agent/mcp',
   path: '/api/agent/mcp',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiOauthRegisterRoute = ApiOauthRegisterRouteImport.update({
+  id: '/api/oauth/register',
+  path: '/api/oauth/register',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiOauthTokenRoute = ApiOauthTokenRouteImport.update({
+  id: '/api/oauth/token',
+  path: '/api/oauth/token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicBiizDotjsRoute = ApiPublicBiizDotjsRouteImport.update({
@@ -128,6 +182,9 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/hadal-marketing': typeof HadalMarketingRoute
+  '/.well-known/oauth-authorization-server': typeof DotwellKnownOauthAuthorizationServerRouteWithChildren
+  '/.well-known/oauth-protected-resource': typeof DotwellKnownOauthProtectedResourceRouteWithChildren
+  '/.well-known/openid-configuration': typeof DotwellKnownOpenidConfigurationRoute
   '/app': typeof AuthenticatedAppRoute
   '/aujourdhui': typeof AuthenticatedAujourdhuiRoute
   '/data': typeof AuthenticatedDataRoute
@@ -137,8 +194,13 @@ export interface FileRoutesByFullPath {
   '/os/demo': typeof OsDemoRoute
   '/r/$code': typeof RCodeRoute
   '/sales/auth': typeof SalesAuthRoute
+  '/.well-known/oauth-authorization-server/$': typeof DotwellKnownOauthAuthorizationServerSplatRoute
+  '/.well-known/oauth-protected-resource/$': typeof DotwellKnownOauthProtectedResourceSplatRoute
+  '/oauth/authorize': typeof AuthenticatedOauthAuthorizeRoute
   '/os/console': typeof AuthenticatedOsConsoleRoute
   '/api/agent/mcp': typeof ApiAgentMcpRoute
+  '/api/oauth/register': typeof ApiOauthRegisterRoute
+  '/api/oauth/token': typeof ApiOauthTokenRoute
   '/api/public/biiz.js': typeof ApiPublicBiizDotjsRoute
   '/api/public/track': typeof ApiPublicTrackRoute
   '/api/agent/v1/$action': typeof ApiAgentV1ActionRoute
@@ -148,6 +210,9 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/hadal-marketing': typeof HadalMarketingRoute
+  '/.well-known/oauth-authorization-server': typeof DotwellKnownOauthAuthorizationServerRouteWithChildren
+  '/.well-known/oauth-protected-resource': typeof DotwellKnownOauthProtectedResourceRouteWithChildren
+  '/.well-known/openid-configuration': typeof DotwellKnownOpenidConfigurationRoute
   '/app': typeof AuthenticatedAppRoute
   '/aujourdhui': typeof AuthenticatedAujourdhuiRoute
   '/data': typeof AuthenticatedDataRoute
@@ -157,8 +222,13 @@ export interface FileRoutesByTo {
   '/os/demo': typeof OsDemoRoute
   '/r/$code': typeof RCodeRoute
   '/sales/auth': typeof SalesAuthRoute
+  '/.well-known/oauth-authorization-server/$': typeof DotwellKnownOauthAuthorizationServerSplatRoute
+  '/.well-known/oauth-protected-resource/$': typeof DotwellKnownOauthProtectedResourceSplatRoute
+  '/oauth/authorize': typeof AuthenticatedOauthAuthorizeRoute
   '/os/console': typeof AuthenticatedOsConsoleRoute
   '/api/agent/mcp': typeof ApiAgentMcpRoute
+  '/api/oauth/register': typeof ApiOauthRegisterRoute
+  '/api/oauth/token': typeof ApiOauthTokenRoute
   '/api/public/biiz.js': typeof ApiPublicBiizDotjsRoute
   '/api/public/track': typeof ApiPublicTrackRoute
   '/api/agent/v1/$action': typeof ApiAgentV1ActionRoute
@@ -170,6 +240,9 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
   '/hadal-marketing': typeof HadalMarketingRoute
+  '/.well-known/oauth-authorization-server': typeof DotwellKnownOauthAuthorizationServerRouteWithChildren
+  '/.well-known/oauth-protected-resource': typeof DotwellKnownOauthProtectedResourceRouteWithChildren
+  '/.well-known/openid-configuration': typeof DotwellKnownOpenidConfigurationRoute
   '/_authenticated/app': typeof AuthenticatedAppRoute
   '/_authenticated/aujourdhui': typeof AuthenticatedAujourdhuiRoute
   '/_authenticated/data': typeof AuthenticatedDataRoute
@@ -179,8 +252,13 @@ export interface FileRoutesById {
   '/os_/demo': typeof OsDemoRoute
   '/r/$code': typeof RCodeRoute
   '/sales_/auth': typeof SalesAuthRoute
+  '/.well-known/oauth-authorization-server/$': typeof DotwellKnownOauthAuthorizationServerSplatRoute
+  '/.well-known/oauth-protected-resource/$': typeof DotwellKnownOauthProtectedResourceSplatRoute
+  '/_authenticated/oauth/authorize': typeof AuthenticatedOauthAuthorizeRoute
   '/_authenticated/os_/console': typeof AuthenticatedOsConsoleRoute
   '/api/agent/mcp': typeof ApiAgentMcpRoute
+  '/api/oauth/register': typeof ApiOauthRegisterRoute
+  '/api/oauth/token': typeof ApiOauthTokenRoute
   '/api/public/biiz.js': typeof ApiPublicBiizDotjsRoute
   '/api/public/track': typeof ApiPublicTrackRoute
   '/api/agent/v1/$action': typeof ApiAgentV1ActionRoute
@@ -192,6 +270,9 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/hadal-marketing'
+    | '/.well-known/oauth-authorization-server'
+    | '/.well-known/oauth-protected-resource'
+    | '/.well-known/openid-configuration'
     | '/app'
     | '/aujourdhui'
     | '/data'
@@ -201,8 +282,13 @@ export interface FileRouteTypes {
     | '/os/demo'
     | '/r/$code'
     | '/sales/auth'
+    | '/.well-known/oauth-authorization-server/$'
+    | '/.well-known/oauth-protected-resource/$'
+    | '/oauth/authorize'
     | '/os/console'
     | '/api/agent/mcp'
+    | '/api/oauth/register'
+    | '/api/oauth/token'
     | '/api/public/biiz.js'
     | '/api/public/track'
     | '/api/agent/v1/$action'
@@ -212,6 +298,9 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/hadal-marketing'
+    | '/.well-known/oauth-authorization-server'
+    | '/.well-known/oauth-protected-resource'
+    | '/.well-known/openid-configuration'
     | '/app'
     | '/aujourdhui'
     | '/data'
@@ -221,8 +310,13 @@ export interface FileRouteTypes {
     | '/os/demo'
     | '/r/$code'
     | '/sales/auth'
+    | '/.well-known/oauth-authorization-server/$'
+    | '/.well-known/oauth-protected-resource/$'
+    | '/oauth/authorize'
     | '/os/console'
     | '/api/agent/mcp'
+    | '/api/oauth/register'
+    | '/api/oauth/token'
     | '/api/public/biiz.js'
     | '/api/public/track'
     | '/api/agent/v1/$action'
@@ -233,6 +327,9 @@ export interface FileRouteTypes {
     | '/_authenticated'
     | '/auth'
     | '/hadal-marketing'
+    | '/.well-known/oauth-authorization-server'
+    | '/.well-known/oauth-protected-resource'
+    | '/.well-known/openid-configuration'
     | '/_authenticated/app'
     | '/_authenticated/aujourdhui'
     | '/_authenticated/data'
@@ -242,8 +339,13 @@ export interface FileRouteTypes {
     | '/os_/demo'
     | '/r/$code'
     | '/sales_/auth'
+    | '/.well-known/oauth-authorization-server/$'
+    | '/.well-known/oauth-protected-resource/$'
+    | '/_authenticated/oauth/authorize'
     | '/_authenticated/os_/console'
     | '/api/agent/mcp'
+    | '/api/oauth/register'
+    | '/api/oauth/token'
     | '/api/public/biiz.js'
     | '/api/public/track'
     | '/api/agent/v1/$action'
@@ -255,11 +357,16 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
   HadalMarketingRoute: typeof HadalMarketingRoute
+  DotwellKnownOauthAuthorizationServerRoute: typeof DotwellKnownOauthAuthorizationServerRouteWithChildren
+  DotwellKnownOauthProtectedResourceRoute: typeof DotwellKnownOauthProtectedResourceRouteWithChildren
+  DotwellKnownOpenidConfigurationRoute: typeof DotwellKnownOpenidConfigurationRoute
   AujourdhuiDemoRoute: typeof AujourdhuiDemoRoute
   OsDemoRoute: typeof OsDemoRoute
   RCodeRoute: typeof RCodeRoute
   SalesAuthRoute: typeof SalesAuthRoute
   ApiAgentMcpRoute: typeof ApiAgentMcpRoute
+  ApiOauthRegisterRoute: typeof ApiOauthRegisterRoute
+  ApiOauthTokenRoute: typeof ApiOauthTokenRoute
   ApiPublicBiizDotjsRoute: typeof ApiPublicBiizDotjsRoute
   ApiPublicTrackRoute: typeof ApiPublicTrackRoute
   ApiAgentV1ActionRoute: typeof ApiAgentV1ActionRoute
@@ -294,6 +401,27 @@ declare module '@tanstack/react-router' {
       path: '/hadal-marketing'
       fullPath: '/hadal-marketing'
       preLoaderRoute: typeof HadalMarketingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/.well-known/oauth-authorization-server': {
+      id: '/.well-known/oauth-authorization-server'
+      path: '/.well-known/oauth-authorization-server'
+      fullPath: '/.well-known/oauth-authorization-server'
+      preLoaderRoute: typeof DotwellKnownOauthAuthorizationServerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/.well-known/oauth-protected-resource': {
+      id: '/.well-known/oauth-protected-resource'
+      path: '/.well-known/oauth-protected-resource'
+      fullPath: '/.well-known/oauth-protected-resource'
+      preLoaderRoute: typeof DotwellKnownOauthProtectedResourceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/.well-known/openid-configuration': {
+      id: '/.well-known/openid-configuration'
+      path: '/.well-known/openid-configuration'
+      fullPath: '/.well-known/openid-configuration'
+      preLoaderRoute: typeof DotwellKnownOpenidConfigurationRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/app': {
@@ -359,6 +487,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SalesAuthRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/.well-known/oauth-authorization-server/$': {
+      id: '/.well-known/oauth-authorization-server/$'
+      path: '/$'
+      fullPath: '/.well-known/oauth-authorization-server/$'
+      preLoaderRoute: typeof DotwellKnownOauthAuthorizationServerSplatRouteImport
+      parentRoute: typeof DotwellKnownOauthAuthorizationServerRoute
+    }
+    '/.well-known/oauth-protected-resource/$': {
+      id: '/.well-known/oauth-protected-resource/$'
+      path: '/$'
+      fullPath: '/.well-known/oauth-protected-resource/$'
+      preLoaderRoute: typeof DotwellKnownOauthProtectedResourceSplatRouteImport
+      parentRoute: typeof DotwellKnownOauthProtectedResourceRoute
+    }
+    '/_authenticated/oauth/authorize': {
+      id: '/_authenticated/oauth/authorize'
+      path: '/oauth/authorize'
+      fullPath: '/oauth/authorize'
+      preLoaderRoute: typeof AuthenticatedOauthAuthorizeRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/os_/console': {
       id: '/_authenticated/os_/console'
       path: '/os/console'
@@ -371,6 +520,20 @@ declare module '@tanstack/react-router' {
       path: '/api/agent/mcp'
       fullPath: '/api/agent/mcp'
       preLoaderRoute: typeof ApiAgentMcpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/oauth/register': {
+      id: '/api/oauth/register'
+      path: '/api/oauth/register'
+      fullPath: '/api/oauth/register'
+      preLoaderRoute: typeof ApiOauthRegisterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/oauth/token': {
+      id: '/api/oauth/token'
+      path: '/api/oauth/token'
+      fullPath: '/api/oauth/token'
+      preLoaderRoute: typeof ApiOauthTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/biiz.js': {
@@ -410,6 +573,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedDataRoute: typeof AuthenticatedDataRoute
   AuthenticatedOsRoute: typeof AuthenticatedOsRoute
   AuthenticatedSalesRoute: typeof AuthenticatedSalesRoute
+  AuthenticatedOauthAuthorizeRoute: typeof AuthenticatedOauthAuthorizeRoute
   AuthenticatedOsConsoleRoute: typeof AuthenticatedOsConsoleRoute
 }
 
@@ -419,22 +583,60 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedDataRoute: AuthenticatedDataRoute,
   AuthenticatedOsRoute: AuthenticatedOsRoute,
   AuthenticatedSalesRoute: AuthenticatedSalesRoute,
+  AuthenticatedOauthAuthorizeRoute: AuthenticatedOauthAuthorizeRoute,
   AuthenticatedOsConsoleRoute: AuthenticatedOsConsoleRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
   AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
 
+interface DotwellKnownOauthAuthorizationServerRouteChildren {
+  DotwellKnownOauthAuthorizationServerSplatRoute: typeof DotwellKnownOauthAuthorizationServerSplatRoute
+}
+
+const DotwellKnownOauthAuthorizationServerRouteChildren: DotwellKnownOauthAuthorizationServerRouteChildren =
+  {
+    DotwellKnownOauthAuthorizationServerSplatRoute:
+      DotwellKnownOauthAuthorizationServerSplatRoute,
+  }
+
+const DotwellKnownOauthAuthorizationServerRouteWithChildren =
+  DotwellKnownOauthAuthorizationServerRoute._addFileChildren(
+    DotwellKnownOauthAuthorizationServerRouteChildren,
+  )
+
+interface DotwellKnownOauthProtectedResourceRouteChildren {
+  DotwellKnownOauthProtectedResourceSplatRoute: typeof DotwellKnownOauthProtectedResourceSplatRoute
+}
+
+const DotwellKnownOauthProtectedResourceRouteChildren: DotwellKnownOauthProtectedResourceRouteChildren =
+  {
+    DotwellKnownOauthProtectedResourceSplatRoute:
+      DotwellKnownOauthProtectedResourceSplatRoute,
+  }
+
+const DotwellKnownOauthProtectedResourceRouteWithChildren =
+  DotwellKnownOauthProtectedResourceRoute._addFileChildren(
+    DotwellKnownOauthProtectedResourceRouteChildren,
+  )
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
   HadalMarketingRoute: HadalMarketingRoute,
+  DotwellKnownOauthAuthorizationServerRoute:
+    DotwellKnownOauthAuthorizationServerRouteWithChildren,
+  DotwellKnownOauthProtectedResourceRoute:
+    DotwellKnownOauthProtectedResourceRouteWithChildren,
+  DotwellKnownOpenidConfigurationRoute: DotwellKnownOpenidConfigurationRoute,
   AujourdhuiDemoRoute: AujourdhuiDemoRoute,
   OsDemoRoute: OsDemoRoute,
   RCodeRoute: RCodeRoute,
   SalesAuthRoute: SalesAuthRoute,
   ApiAgentMcpRoute: ApiAgentMcpRoute,
+  ApiOauthRegisterRoute: ApiOauthRegisterRoute,
+  ApiOauthTokenRoute: ApiOauthTokenRoute,
   ApiPublicBiizDotjsRoute: ApiPublicBiizDotjsRoute,
   ApiPublicTrackRoute: ApiPublicTrackRoute,
   ApiAgentV1ActionRoute: ApiAgentV1ActionRoute,

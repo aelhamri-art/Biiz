@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { bearerToken, findAction, mcpTools, TOKEN_PATTERN } from "@/lib/agent-api";
+import { publicOrigin, wwwAuthenticate } from "@/lib/agent-oauth";
 
 // Stateless MCP endpoint (JSON-RPC over HTTP POST, Streamable HTTP without sessions).
 // Authorization: Bearer biiz_ag_…  — the same agent key and the same gateway as the REST API.
@@ -31,7 +32,11 @@ export const Route = createFileRoute("/api/agent/mcp")({
         if (!token || !TOKEN_PATTERN.test(token)) {
           return new Response(JSON.stringify({ error: "agent_unauthorized" }), {
             status: 401,
-            headers: { ...cors, "content-type": "application/json", "www-authenticate": "Bearer" },
+            headers: {
+              ...cors,
+              "content-type": "application/json",
+              "www-authenticate": wwwAuthenticate(publicOrigin(request)),
+            },
           });
         }
         let msg: Rpc;

@@ -1,6 +1,6 @@
 # Agents IA — piloter BIIZ OS sans usurper personne
 
-Ticket : aelhamri-art/Biiz#10. Migration : `drizzle/migrations/0019_os_agents.sql`.
+Ticket : aelhamri-art/Biiz#10. Migrations : `drizzle/migrations/0019_os_agents.sql` (identité machine et passerelle) et `0020_os_agents_oauth.sql` (connecteurs OAuth pour ChatGPT et Claude).
 
 ## Le problème, et pourquoi on ne le contourne pas
 
@@ -21,8 +21,8 @@ Un agent est une **identité machine** propre :
 Le circuit d'une requête :
 
 ```
-ChatGPT (GPT Action) ──HTTPS, Bearer biiz_ag_…──▶ https://biiz.fr/api/agent/v1/<action>
-   (ou client MCP ──▶ https://biiz.fr/api/agent/mcp)
+ChatGPT / Claude (connecteur MCP, OAuth) ──▶ https://biiz.fr/api/agent/mcp
+   (scripts : Bearer biiz_ag_… ──▶ /api/agent/mcp ou /api/agent/v1/<action>)
         │  clé publishable uniquement, aucun secret serveur
         ▼
 public.agent_api(token, action, args, request_id)   SECURITY DEFINER
@@ -91,44 +91,80 @@ Le registre unique est `src/lib/agent-api.ts`. Il produit la documentation OpenA
 | 422 | Données invalides ou règle métier violée |
 | 429 | Plafond de débit atteint |
 
-## Connecter ChatGPT
+## Connecter ChatGPT et Claude (une seule infrastructure)
 
-C'est la procédure exacte. Elle suppose que la migration 0019 est appliquée et le code déployé.
+Une même adresse sert ChatGPT, Claude et les agents maison : **`https://biiz.fr/api/agent/mcp`**. C'est un serveur MCP en Streamable HTTP, sans session. Les GPT personnalisés sont retirés le 11/12/2026 et leurs actions ne sont pas migrées : on ne s'appuie donc pas sur les Actions. L'API REST et sa description OpenAPI (`/api/agent/v1/*`) restent disponibles pour les scripts.
 
-**1. Créer la clé, côté BIIZ**
-1. Ouvre biiz.fr/os, puis Piloter.
-2. Va dans **Agents IA** (touche 6), puis clique sur **Nouvel agent**.
-3. Garde les droits par défaut : lire, missions, plan, décisions et rapport DG, sans « valider » ni « équipe ».
-4. Copie la clé `biiz_ag_…`. Elle ne sera plus jamais affichée.
+ChatGPT et claude.ai n'acceptent pas qu'on colle une clé : ils se connectent par **OAuth 2.1**. BIIZ joue lui-même le rôle de serveur d'autorisation (migration 0020) :
 
-**2. Brancher la clé dans ChatGPT**
-1. Ouvre ChatGPT, puis ton GPT « DG AXIUM ». Il faut un GPT personnalisé : les Actions n'existent que là.
-2. Va dans Configurer, puis Actions, puis **Créer une action**.
-3. Clique sur « Importer depuis l'URL » et colle `https://biiz.fr/api/agent/v1/openapi.json`.
-4. Dans Authentification, choisis **Clé API**, puis le type **Bearer**, et colle la clé.
-5. Politique de confidentialité : `https://biiz.fr`.
-6. Enregistre.
+| Étape | Adresse |
+|---|---|
+| Découverte | réponse 401 avec `WWW-Authenticate: Bearer resource_metadata=…` → `/.well-known/oauth-protected-resource/api/agent/mcp` → `/.well-known/oauth-authorization-server` |
+| Inscription automatique | `POST /api/oauth/register` (RFC 7591, client public). Adresses de retour acceptées : chatgpt.com, chat.openai.com, claude.ai, claude.com en HTTPS, et localhost |
+| Consentement | `/oauth/authorize` : le propriétaire, connecté à BIIZ, choisit l'organisation, le nom et les droits, puis clique sur Autoriser |
+| Jeton | `POST /api/oauth/token` : authorization_code et PKCE S256. Le code ne sert qu'une fois et expire en 10 minutes |
 
-**3. Tester**
-- « Appelle context puis liste les missions P0 ».
-- Puis une écriture : « Passe la mission X en P1, raison : test de connexion ».
-- Puis la relecture : « Relis la mission X et montre son historique ».
+Le jeton délivré est celui d'un agent 0019 : même passerelle, mêmes garde-fous, même journal. Il apparaît dans Piloter → Agents IA et s'y révoque. Si on reconnecte le même connecteur, l'agent précédent est révoqué automatiquement. Aucun jeton de rafraîchissement n'est émis : le jeton reste valide jusqu'à sa révocation.
 
-**Les clients compatibles MCP** (Claude, agents maison) utilisent le serveur `https://biiz.fr/api/agent/mcp` avec l'en-tête `Authorization: Bearer biiz_ag_…`.
+**ChatGPT**
+1. Ouvre Paramètres, puis Apps et connecteurs (le nom du menu varie selon l'offre ; le mode développeur peut être nécessaire).
+2. Choisis Créer. Nom : BIIZ. URL : `https://biiz.fr/api/agent/mcp`. Authentification : OAuth.
+3. La page BIIZ s'ouvre. Connecte-toi, choisis Axium, garde les droits par défaut, puis clique sur Autoriser.
+4. Dans une conversation, active le connecteur BIIZ, puis demande : « Appelle context ».
 
-**Révoquer ou changer la clé :** Agents IA, puis **Révoquer** ou **Nouvelle clé**. L'ancienne clé cesse de fonctionner immédiatement.
+**Claude (claude.ai)**
+1. Ouvre Paramètres, puis Connecteurs, puis Ajouter un connecteur personnalisé.
+2. Indique l'URL `https://biiz.fr/api/agent/mcp`, puis autorise sur la page BIIZ.
 
-**Ne jamais coller la clé dans une conversation**, que ce soit ChatGPT, Claude ou Slack. Elle se colle uniquement dans le champ Authentification de l'Action.
+**Claude Code** : lance la commande suivante (OAuth via localhost), ou passe l'en-tête `Authorization: Bearer <clé créée dans Agents IA>`.
+
+```bash
+claude mcp add --transport http biiz https://biiz.fr/api/agent/mcp
+```
+
+**Points à vérifier côté ChatGPT** : je n'ai pas pu lire la documentation officielle d'OpenAI depuis l'environnement de développement.
+- **L'offre** : selon certaines sources, les outils d'écriture des serveurs MCP personnalisés sont réservés à certaines offres (Business/Enterprise), et les autres offres n'auraient que la lecture.
+- **Le briefing automatique de 7 h** : il faut vérifier qu'une tâche planifiée ChatGPT peut appeler un connecteur personnalisé.
+
+Si l'un des deux bloque, l'infrastructure ne change pas. Le briefing peut alors tourner depuis Claude, une routine planifiée avec le même connecteur, ou depuis n'importe quel agent muni d'une clé.
+
+**Ne jamais coller une clé dans une conversation.**
+
+## GO production : liste de contrôle
+
+1. Appliquer `0019_os_agents.sql`, puis `0020_os_agents_oauth.sql`, via l'agent Lovable, chacune telle quelle. Ne jamais appliquer la 0014.
+2. Vérifier en base, en lecture seule :
+   - les tables `os_agents`, `os_agent_journal`, `os_reports`, `os_oauth_clients` et `os_oauth_codes` existent ;
+   - `agent_api` et `oauth_token` sont exécutables par `anon` ;
+   - le jeton n'est lisible ni par `anon` ni par `authenticated` ;
+   - les empreintes md5 de `is_owner` et de `enforce_task` correspondent aux nouvelles versions.
+3. Publier `main` : Lovable déploie.
+4. Vérifier en HTTP :
+   - `/.well-known/oauth-authorization-server` répond 200 ;
+   - `POST /api/agent/mcp` sans jeton répond 401 avec `WWW-Authenticate`.
+5. Le propriétaire connecte ChatGPT, puis : `context`, une écriture avec raison, la relecture par `get_mission`, puis la vérification du journal en base.
+
+## Restauration
+
+Le script est `drizzle/rollback/0019_0020_agents_down.sql`. Il est testé dans `tests/sql/run-agent-tests.sh` et peut être relancé sans risque.
+
+- **Niveau 1, l'interrupteur, en quelques secondes** : `update public.os_agents set revoked_at = now() where revoked_at is null;`. Tous les agents et connecteurs s'arrêtent, et le schéma ne change pas.
+- **Niveau 2, le retour fonctionnel** :
+  - il remet `is_owner` et `enforce_task` à l'identique de la production au 10/12. Le test compare leurs empreintes md5 : b33ec661… et db8f5781… ;
+  - il supprime toutes les fonctions agent et OAuth ;
+  - il conserve les tables comme historique : missions, journal et rapports ne sont pas touchés.
+- **Le code** : revenir au commit précédent de `main`. Les routes `/api/agent/*`, `/api/oauth/*` et `/.well-known/*` disparaissent, et rien d'autre n'en dépend.
+- **Niveau 3, la suppression des données** : non scripté, volontairement.
 
 ## Tests
 
-- **`tests/sql/run-agent-tests.sh`** : 67 scénarios sur un Postgres 16 jetable, avec un `auth.uid()` identique à celui de Supabase. Ils couvrent les jetons faux, révoqués ou changés, le cloisonnement entre organisations, les doublons, les missions fermées, l'échéance protégée, l'idempotence, l'attribution à l'agent, la non-régression des parcours humains et la ré-exécution de la migration. Lancement :
+- **`tests/sql/run-agent-tests.sh`** : 98 scénarios, dont 24 pour OAuth (inscription, consentement, PKCE, rejeu, expiration, reconnexion, révocation) et 7 pour la restauration. Les 67 premiers portent sur un Postgres 16 jetable, avec un `auth.uid()` identique à celui de Supabase. Ils couvrent les jetons faux, révoqués ou changés, le cloisonnement entre organisations, les doublons, les missions fermées, l'échéance protégée, l'idempotence, l'attribution à l'agent, la non-régression des parcours humains et la ré-exécution de la migration. Lancement :
 
 ```bash
 PGHOST=<socket> PGPORT=<port> tests/sql/run-agent-tests.sh
 ```
 
-- **`src/test/agent-api.test.ts`** : le registre, la documentation OpenAPI, les outils MCP, la table des erreurs et l'appel à la passerelle.
+- **`src/test/agent-api.test.ts`** et **`src/test/agent-oauth.test.ts`** : le registre, la documentation OpenAPI, les outils MCP, la table des erreurs, la passerelle, les métadonnées OAuth, la validation de `/oauth/authorize` et la liste des adresses de retour autorisées.
 
 ## Recette DG du 10/12/2026
 

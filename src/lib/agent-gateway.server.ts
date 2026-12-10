@@ -17,3 +17,33 @@ export function callGateway(
 ) {
   return callAgentGateway(gatewayConfig(), token, action, args, requestId);
 }
+
+/** Calls a public RPC with the publishable key; returns the parsed body or the PostgREST error message. */
+export async function callRpc(
+  name: string,
+  body: Record<string, unknown>,
+): Promise<{ ok: true; data: unknown } | { ok: false; message: string }> {
+  const c = gatewayConfig();
+  const res = await c.fetch(`${c.url.replace(/\/$/, "")}/rest/v1/rpc/${name}`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      apikey: c.key,
+      ...(c.key.startsWith("sb_") ? {} : { authorization: `Bearer ${c.key}` }),
+    },
+    body: JSON.stringify(body),
+  });
+  const text = await res.text();
+  let parsed: unknown = null;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    /* keep null */
+  }
+  if (res.ok) return { ok: true, data: parsed };
+  const message =
+    parsed && typeof parsed === "object" && "message" in parsed
+      ? String((parsed as Record<string, unknown>)["message"])
+      : `error ${res.status}`;
+  return { ok: false, message };
+}

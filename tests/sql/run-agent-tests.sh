@@ -10,6 +10,7 @@ $P -f tests/sql/supabase_stub.sql >/dev/null
 $P -f drizzle/migrations/0013_biiz_os_core.sql >/dev/null 2>&1 || { echo "0013 failed"; exit 1; }
 $P -f drizzle/migrations/0019_os_agents.sql >/dev/null 2>&1 || { $P -f drizzle/migrations/0019_os_agents.sql; exit 1; }
 $P -f drizzle/migrations/0019_os_agents.sql >/dev/null 2>&1 || { echo "0019 is not re-runnable"; exit 1; }
+for f in drizzle/migrations/0020_os_agents_oauth.sql drizzle/migrations/0020_os_agents_oauth.sql; do $P -f $f >/dev/null 2>&1 || { $P -f $f; exit 1; }; done
 $P -f tests/sql/agents_setup.sql >/dev/null || exit 1
 pass=0; fail=0
 OWNER=00000000-0000-0000-0000-00000000000a; OTHER=00000000-0000-0000-0000-00000000000b
@@ -28,7 +29,7 @@ ok "owner lists the agent" "$(q "$(as_owner $OWNER) select name from os_agents;"
 ok "another owner cannot see it" "$(q "$(as_owner $OTHER) select count(*) from os_agents;" | tail -1)" "0"
 ok "another owner cannot create an agent on Axium" "$(q "$(as_owner $OTHER) select public.os_agent_create('$ORG','x',array['read']);")" "forbidden"
 ok "anon cannot create an agent" "$(q "set role anon; select public.os_agent_create('$ORG','x',array['read']);")" "permission denied"
-ok "agent identity cannot sign in (banned, no password)" "$(q "select banned_until='infinity' and (raw_app_meta_data->>'biiz_agent')::boolean from auth.users u join os_agents a on a.user_id=u.id")" "t"
+ok "agent identity cannot sign in (banned, no password)" "$(q "select banned_until > now() + interval '900 years' and (raw_app_meta_data->>'biiz_agent')::boolean from auth.users u join os_agents a on a.user_id=u.id")" "t"
 AGENT_USER=$(q "select user_id from os_agents limit 1")
 
 echo "Authentication"
@@ -100,10 +101,61 @@ ok "revoked token refused" "$(api "$ROT" context '{}')" "agent_unauthorized"
 ok "revoked agent identity loses owner rights at once" "$(q "set role authenticated; select set_config('request.jwt.claim.sub','$AGENT_USER',false); select public.os_replan_task('$ORG','40000000-0000-0000-0000-000000000001','t','x','P2',null,'$OWNER','forge');")" "forbidden"
 ok "data untouched after forged attempt" "$(q "select priority from os_tasks where id='40000000-0000-0000-0000-000000000001'")" "P0"
 
+echo "OAuth connector (ChatGPT / Claude)"
+VER=$(openssl rand -hex 32); CH=$(printf %s "$VER" | openssl dgst -sha256 -binary | openssl base64 -A | tr '+/' '-_' | tr -d '=')
+CB=https://chatgpt.com/connector_platform_oauth_redirect
+ok "registration refuses an unknown redirect host" "$(q "set role anon; select public.oauth_register('evil','{https://evil.example/cb}');")" "invalid_redirect_uri"
+ok "registration refuses http on a public host" "$(q "set role anon; select public.oauth_register('x','{http://chatgpt.com/cb}');")" "invalid_redirect_uri"
+CID=$(q "set role anon; select public.oauth_register('ChatGPT','{$CB}')->>'client_id';" | tail -1)
+ok "ChatGPT registers dynamically (public client)" "$CID" "biiz_oc_"
+ok "loopback redirect allowed (Claude Code, MCP inspector)" "$(q "set role anon; select public.oauth_register('Local','{http://localhost:6274/oauth/callback}')->>'client_id';")" "biiz_oc_"
+ok "anon cannot approve" "$(q "set role anon; select public.oauth_approve('$CID','$CB','$CH','$ORG','{read}','x');")" "permission denied"
+ok "another owner cannot approve for Axium" "$(q "$(as_owner $OTHER) select public.oauth_approve('$CID','$CB','$CH','$ORG','{read}','x');")" "forbidden"
+ok "approval refuses a redirect the client did not register" "$(q "$(as_owner $OWNER) select public.oauth_approve('$CID','https://claude.ai/api/mcp/auth_callback','$CH','$ORG','{read}','x');")" "invalid_redirect_uri"
+ok "approval refuses unknown scopes" "$(q "$(as_owner $OWNER) select public.oauth_approve('$CID','$CB','$CH','$ORG','{read,admin}','x');")" "invalid_scope"
+CODE=$(q "$(as_owner $OWNER) select public.oauth_approve('$CID','$CB','$CH','$ORG','{read,missions,plan,decisions,reports}','DG IA — ChatGPT');" | tail -1)
+ok "owner approval returns a one-time code" "$( [[ "$CODE" =~ ^[0-9a-f]{64}$ ]] && echo code || echo "$CODE")" "code"
+ok "code stored hashed only" "$(q "select count(*) from os_oauth_codes where code_hash='$CODE'")" "0"
+ok "wrong PKCE verifier refused" "$(q "set role anon; select public.oauth_token('$CODE','$(openssl rand -hex 32)','$CID','$CB');")" "invalid_grant"
+ok "wrong client refused" "$(q "set role anon; select public.oauth_token('$CODE','$VER','biiz_oc_other','$CB');")" "invalid_grant"
+ok "wrong redirect refused" "$(q "set role anon; select public.oauth_token('$CODE','$VER','$CID','https://chatgpt.com/other');")" "invalid_grant"
+AT=$(q "set role anon; select public.oauth_token('$CODE','$VER','$CID','$CB')->>'access_token';" | tail -1)
+ok "exchange issues an agent token" "$AT" "biiz_ag_"
+ok "code cannot be replayed" "$(q "set role anon; select public.oauth_token('$CODE','$VER','$CID','$CB');")" "invalid_grant"
+ok "OAuth token works on the same gateway" "$(api "$AT" context '{}')" '"name": "DG IA — ChatGPT"'
+ok "OAuth agent writes under its own identity" "$(api "$AT" record_decision '{"title":"Test connecteur","rationale":"Connexion OAuth vérifiée"}')" '"ok": true'
+OAG=$(q "select user_id from os_agents where oauth_client_id='$CID' and revoked_at is null")
+ok "journal attributes the write to the connector agent" "$(q "select actor_id from os_agent_journal where action='record_decision' order by id desc limit 1")" "$OAG"
+ok "OAuth agent cannot validate (scope not granted)" "$(api "$AT" set_mission_status '{"id":"40000000-0000-0000-0000-000000000001","status":"done","reason":"valider"}')" "agent_scope_missing:validate"
+VER2=$(openssl rand -hex 32); CH2=$(printf %s "$VER2" | openssl dgst -sha256 -binary | openssl base64 -A | tr '+/' '-_' | tr -d '=')
+CODE2=$(q "$(as_owner $OWNER) select public.oauth_approve('$CID','$CB','$CH2','$ORG','{read}','DG IA — ChatGPT');" | tail -1)
+AT2=$(q "set role anon; select public.oauth_token('$CODE2','$VER2','$CID','$CB')->>'access_token';" | tail -1)
+ok "reconnecting revokes the previous connector token" "$(api "$AT" context '{}')" "agent_unauthorized"
+ok "new connector token works" "$(api "$AT2" context '{}')" '"ok": true'
+ok "only one live agent per connector and org" "$(q "select count(*) from os_agents where oauth_client_id='$CID' and revoked_at is null")" "1"
+VER3=$(openssl rand -hex 32); CH3=$(printf %s "$VER3" | openssl dgst -sha256 -binary | openssl base64 -A | tr '+/' '-_' | tr -d '=')
+CODE3=$(q "$(as_owner $OWNER) select public.oauth_approve('$CID','$CB','$CH3','$ORG','{read}','x');" | tail -1)
+q "update os_oauth_codes set expires_at=now()-interval '1 minute' where code_hash=encode(extensions.digest('$CODE3','sha256'),'hex')" >/dev/null
+ok "expired code refused (valid PKCE)" "$(q "set role anon; select public.oauth_token('$CODE3','$VER3','$CID','$CB');")" "invalid_grant"
+ok "users cannot read OAuth tables" "$(q "$(as_owner $OWNER) select count(*) from os_oauth_codes;")" "permission denied"
+OAID=$(q "select id from os_agents where oauth_client_id='$CID' and revoked_at is null")
+q "$(as_owner $OWNER) select public.os_agent_revoke('$OAID');" >/dev/null
+ok "owner revokes the connector in BizOS" "$(api "$AT2" context '{}')" "agent_unauthorized"
+
 echo "Human flows unchanged"
 ok "owner still creates a mission" "$(q "$(as_owner $OWNER) insert into os_tasks(org_id,assignee_id,title,pole,expected) values ('$ORG','$OWNER','Owner task','DG','x') returning title;" | tail -1)" "Owner task"
 ok "member still updates own mission" "$(q "select set_config('request.jwt.claim.sub','$OWNER',false); insert into os_tasks(id,org_id,assignee_id,title,pole,expected) values ('40000000-0000-0000-0000-0000000000aa','$ORG','00000000-0000-0000-0000-00000000000c','Mem','DG','x'); set role authenticated; select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-00000000000c',false); update os_tasks set status='doing' where id='40000000-0000-0000-0000-0000000000aa' returning status;" | tail -1)" "doing"
 ok "no identity still refused (authentication required)" "$(q "set role authenticated; select public.os_replan_task('$ORG','40000000-0000-0000-0000-0000000000aa','t','x','P2',null,'$OWNER','sans identité');")" "forbidden"
 ok "raw SQL without identity still refused" "$(q "update os_tasks set status='doing' where id='40000000-0000-0000-0000-0000000000aa';")" "authentication required"
+
+echo "Restore procedure"
+$P -f drizzle/rollback/0019_0020_agents_down.sql >/dev/null 2>&1 || { echo "  FAIL rollback did not apply"; fail=$((fail+1)); }
+ok "is_owner restored byte for byte (production md5)" "$(q "select md5(pg_get_functiondef('os_private.is_owner(uuid)'::regprocedure))")" "b33ec661c654eda92d6e5ace77c507a8"
+ok "enforce_task restored byte for byte (production md5)" "$(q "select md5(pg_get_functiondef('os_private.enforce_task()'::regprocedure))")" "db8f5781807036ae379b35561e9dce4b"
+ok "no agent entry point left" "$(q "select count(*) from pg_proc where proname in ('agent_api','oauth_token','oauth_register','os_agent_create')")" "0"
+ok "agent history kept" "$(q "select count(*) > 0 from os_agent_journal")" "t"
+ok "owner still works after rollback" "$(q "select set_config('request.jwt.claim.sub','$OWNER',false); insert into os_tasks(org_id,assignee_id,title,pole,expected) values ('$ORG','$OWNER','Après rollback','DG','x') returning title;" | tail -1)" "Après rollback"
+$P -f drizzle/migrations/0019_os_agents.sql >/dev/null 2>&1 && $P -f drizzle/migrations/0020_os_agents_oauth.sql >/dev/null 2>&1
+ok "migrations re-apply after rollback" "$(q "select count(*) from pg_proc where proname in ('agent_api','oauth_token')")" "2"
 
 echo; echo "$pass passed, $fail failed"; [[ $fail -eq 0 ]]

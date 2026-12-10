@@ -77,6 +77,7 @@ export function AgentsPanel({ s, backend }: { s: Snapshot; backend: Backend }) {
   const [secret, setSecret] = useState<AgentSecret | null>(null);
   const [error, setError] = useState("");
   const reload = () => qc.invalidateQueries({ queryKey: key });
+  const origin = typeof window === "undefined" ? "https://biiz.fr" : window.location.origin;
   const names = new Map((agents.data ?? []).map((a) => [a.id, a.name]));
 
   const act = async (fn: () => Promise<unknown>) => {
@@ -117,7 +118,8 @@ export function AgentsPanel({ s, backend }: { s: Snapshot; backend: Backend }) {
           <ul className="space-y-3" aria-label="Agents">
             {(agents.data ?? []).length === 0 && (
               <li className="bz-panel p-6 text-sm text-[var(--bz-mute)]">
-                Aucun agent. Crée une clé pour ChatGPT ou un autre agent : il agira sous sa propre
+                Aucun agent. Connecte ChatGPT ou Claude avec le connecteur MCP {origin}
+                /api/agent/mcp, ou crée une clé pour un script : l'agent agira sous sa propre
                 identité, jamais la tienne.
               </li>
             )}
@@ -418,15 +420,17 @@ function SecretModal({
             {copied ? "Copiée" : "Copier"}
           </button>
         </div>
-        <ol className="list-decimal space-y-1 pl-5 text-[var(--bz-mute)]">
-          <li>ChatGPT → ton GPT DG → Configurer → Actions → Créer une action.</li>
-          <li>
-            Importer depuis l'URL :{" "}
-            <code className="font-mono text-xs">{origin}/api/agent/v1/openapi.json</code>
-          </li>
-          <li>Authentification : Clé API → Bearer → colle la clé.</li>
-          <li>Teste : « Appelle context puis liste mes missions P0 ».</li>
-        </ol>
+        <p className="text-[var(--bz-mute)]">
+          Cette clé sert aux agents qui acceptent un en-tête « Authorization: Bearer » (Claude Code,
+          scripts, automatisations) sur{" "}
+          <code className="font-mono text-xs">{origin}/api/agent/mcp</code> ou{" "}
+          <code className="font-mono text-xs">{origin}/api/agent/v1/openapi.json</code>.
+        </p>
+        <p className="text-[var(--bz-mute)]">
+          ChatGPT et Claude (claude.ai) n'ont pas besoin de clé : ajoute un connecteur MCP avec
+          l'adresse <code className="font-mono text-xs">{origin}/api/agent/mcp</code>, puis
+          autorise-le sur la page BIIZ qui s'ouvre. Il apparaîtra ici automatiquement.
+        </p>
       </div>
     </Modal>
   );
