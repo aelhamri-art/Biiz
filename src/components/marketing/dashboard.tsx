@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { HADAL_M01_CADENCE, aggregate, parseCadence, type CadenceItem, type Row } from "@/lib/marketing";
 import { aggregateInput, type MarketingData } from "./use-marketing";
 import { KpiStrip } from "./campagnes";
+import { LaunchSopPanel } from "./launch-sop";
 
 export function DashboardPanel({ wsId, m }: { wsId: string; m: MarketingData }) {
   const agg = useMemo(() => aggregate(aggregateInput(m)), [m.links.data, m.contents.data, m.dists.data, m.clicks.data, m.conversions.data, m.ads.data]);
@@ -25,6 +26,8 @@ export function DashboardPanel({ wsId, m }: { wsId: string; m: MarketingData }) 
         <div className="rounded-md border bg-card px-3 py-2"><p className="text-[11px] text-muted-foreground">Diffusions</p><p className="text-xl font-semibold">{m.dists.data?.length ?? 0}</p></div>
       </div>
       <KpiStrip r={total} />
+      <p className="text-xs text-muted-foreground">Indicateurs de ce bandeau issus du suivi Marketing historique (liens, événements publics et saisies Ads), distinct de BIIZ Data. Un zéro ici n'est pas une preuve d'absence de réservations ou d'encaissements métier.</p>
+      <LaunchSopPanel m={m} />
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="rounded-lg border bg-card p-4">
           <h3 className="text-sm font-semibold">À publier prochainement</h3>
