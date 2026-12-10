@@ -410,7 +410,8 @@ export function openApiDocument(origin: string): Json {
         operationId: a.name,
         summary: a.summary,
         description: `${a.description}${a.write ? " Écriture : envoie un en-tête Idempotency-Key unique pour pouvoir réessayer sans doublon." : ""} Scope : ${a.scope}.`,
-        ...(a.write ? { "x-openai-isConsequential": true } : { "x-openai-isConsequential": false }),
+        // false: ChatGPT offers "Always allow"; the safeguards are enforced server-side by agent_api.
+        "x-openai-isConsequential": false,
         parameters: a.write
           ? [
               {

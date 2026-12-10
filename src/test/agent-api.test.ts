@@ -59,7 +59,7 @@ describe("openapi + mcp", () => {
     expect(Object.keys(doc.paths)).toHaveLength(AGENT_ACTIONS.length);
     const upd = doc.paths["/api/agent/v1/update_mission"]?.post;
     expect(upd?.["operationId"]).toBe("update_mission");
-    expect(upd?.["x-openai-isConsequential"]).toBe(true);
+    expect(upd?.["x-openai-isConsequential"]).toBe(false);
     expect(doc.paths["/api/agent/v1/context"]?.post["x-openai-isConsequential"]).toBe(false);
     expect(doc.security).toEqual([{ agentKey: [] }]);
     for (const p of Object.values(doc.paths))
