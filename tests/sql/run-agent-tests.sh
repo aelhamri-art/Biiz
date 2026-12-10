@@ -1,0 +1,109 @@
+#!/usr/bin/env bash
+# Acceptance tests for migration 0019 (BIIZ agents) on a throwaway Postgres 16 with Supabase stubs.
+# Usage: PGHOST=... PGPORT=... tests/sql/run-agent-tests.sh   (database "biiz_agents_test" is recreated)
+set -uo pipefail
+cd "$(dirname "$0")/../.."
+DB=biiz_agents_test
+psql -q -U postgres -d postgres -c "drop database if exists $DB" -c "create database $DB" >/dev/null
+P="psql -X -q -U postgres -d $DB -v ON_ERROR_STOP=1"
+$P -f tests/sql/supabase_stub.sql >/dev/null
+$P -f drizzle/migrations/0013_biiz_os_core.sql >/dev/null 2>&1 || { echo "0013 failed"; exit 1; }
+$P -f drizzle/migrations/0019_os_agents.sql >/dev/null 2>&1 || { $P -f drizzle/migrations/0019_os_agents.sql; exit 1; }
+$P -f drizzle/migrations/0019_os_agents.sql >/dev/null 2>&1 || { echo "0019 is not re-runnable"; exit 1; }
+$P -f tests/sql/agents_setup.sql >/dev/null || exit 1
+pass=0; fail=0
+OWNER=00000000-0000-0000-0000-00000000000a; OTHER=00000000-0000-0000-0000-00000000000b
+ORG=10000000-0000-0000-0000-000000000001; ORG2=10000000-0000-0000-0000-000000000002
+as_owner() { echo "set role authenticated; select set_config('request.jwt.claim.sub','$1',false);"; }
+q() { psql -X -q -At -U postgres -d $DB -v ON_ERROR_STOP=1 -c "$1" 2>&1; }
+ok() { if [[ "$2" == *"$3"* ]]; then pass=$((pass+1)); echo "  ok   $1"; else fail=$((fail+1)); echo "  FAIL $1"; echo "       expected: $3"; echo "       got: ${2:0:400}"; fi; }
+api() { q "set role anon; select public.agent_api('$1','$2','$3'::jsonb, ${4:-null});"; }
+
+echo "Admin"
+TOK=$(q "$(as_owner $OWNER) select public.os_agent_create('$ORG','DG IA',array['read','missions','plan','decisions','reports'])->>'token';" | tail -1)
+ok "owner creates an agent, token returned once" "$TOK" "biiz_ag_"
+ok "token is stored hashed only" "$(q "select count(*) from os_agents where token_hash = encode(extensions.digest('$TOK','sha256'),'hex') and position('$TOK' in row(os_agents.*)::text)=0")" "1"
+ok "hash column not readable by users" "$(q "$(as_owner $OWNER) select token_hash from os_agents;")" "permission denied"
+ok "owner lists the agent" "$(q "$(as_owner $OWNER) select name from os_agents;")" "DG IA"
+ok "another owner cannot see it" "$(q "$(as_owner $OTHER) select count(*) from os_agents;" | tail -1)" "0"
+ok "another owner cannot create an agent on Axium" "$(q "$(as_owner $OTHER) select public.os_agent_create('$ORG','x',array['read']);")" "forbidden"
+ok "anon cannot create an agent" "$(q "set role anon; select public.os_agent_create('$ORG','x',array['read']);")" "permission denied"
+ok "agent identity cannot sign in (banned, no password)" "$(q "select banned_until='infinity' and (raw_app_meta_data->>'biiz_agent')::boolean from auth.users u join os_agents a on a.user_id=u.id")" "t"
+AGENT_USER=$(q "select user_id from os_agents limit 1")
+
+echo "Authentication"
+ok "garbage token refused" "$(api 'nope' context '{}')" "agent_unauthorized"
+ok "well-formed unknown token refused" "$(api 'biiz_ag_00000000_0000000000000000000000000000000000000000' context '{}')" "agent_unauthorized"
+ok "anon cannot read os_tasks directly" "$(q "set role anon; select count(*) from os_tasks;")" "permission denied"
+CTX=$(api "$TOK" context '{}')
+ok "context returns the org" "$CTX" '"name": "Axium"'
+ok "context does not leak the other org" "$( [[ "$CTX" == *"Other project"* ]] && echo leak || echo clean)" "clean"
+
+echo "Missions"
+ok "list missions (open only by default)" "$(api "$TOK" list_missions '{}')" "Finaliser livrable BKS"
+ok "done missions hidden by default" "$( [[ "$(api "$TOK" list_missions '{}')" == *"Le Gabz"* ]] && echo shown || echo hidden)" "hidden"
+ok "write without reason refused" "$(api "$TOK" update_mission '{"id":"40000000-0000-0000-0000-000000000001","priority":"P1"}')" "reason_required"
+R=$(api "$TOK" update_mission '{"id":"40000000-0000-0000-0000-000000000001","expected":"Livrable signé et recetté","reason":"Priorités DG 10/12"}' "'req-1'")
+ok "update mission via os_replan_task" "$R" "Livrable signé et recetté"
+ok "plan change attributed to the agent, not the owner" "$(q "select actor_id from os_plan_changes where entity_id='40000000-0000-0000-0000-000000000001' order by created_at desc limit 1")" "$AGENT_USER"
+ok "journal holds before/after and reason" "$(q "select reason, before->>'expected', after->>'expected' from os_agent_journal where request_id='req-1'")" "Priorités DG 10/12|Livrable signé|Livrable signé et recetté"
+ok "same request id replays, no second write" "$(api "$TOK" update_mission '{"id":"40000000-0000-0000-0000-000000000001","expected":"autre","reason":"replay"}' "'req-1'")" '"replayed": true'
+ok "replay wrote nothing" "$(q "select expected from os_tasks where id='40000000-0000-0000-0000-000000000001'")" "Livrable signé et recetté"
+ok "no-op update reports changed=false" "$(api "$TOK" update_mission '{"id":"40000000-0000-0000-0000-000000000001","priority":"P0","reason":"confirmer P0"}')" '"changed": false'
+ok "validated due date protected" "$(api "$TOK" update_mission '{"id":"40000000-0000-0000-0000-000000000001","due_on":"2027-01-10","reason":"glisser"}')" "due_change_needs_confirmation"
+ok "due date changes with explicit confirmation" "$(api "$TOK" update_mission '{"id":"40000000-0000-0000-0000-000000000001","due_on":"2026-12-22","confirm_due_change":true,"reason":"arbitrage DG"}')" '"due_on": "2026-12-22"'
+ok "done mission cannot be edited" "$(api "$TOK" update_mission '{"id":"40000000-0000-0000-0000-000000000002","priority":"P1","reason":"x de test"}')" "mission_closed"
+ok "done mission cannot be reopened" "$(api "$TOK" set_mission_status '{"id":"40000000-0000-0000-0000-000000000002","status":"todo","evidence":"","reason":"rouvrir"}')" "mission_closed"
+ok "cross-org mission invisible" "$(api "$TOK" get_mission '{"id":"40000000-0000-0000-0000-000000000009"}')" "mission_not_found"
+ok "cross-org update refused" "$(api "$TOK" update_mission '{"id":"40000000-0000-0000-0000-000000000009","priority":"P0","reason":"attaque"}')" "mission_not_found"
+ok "duplicate title returns existing mission" "$(api "$TOK" create_mission '{"title":"finaliser livrable bks ","expected":"x","reason":"doublon"}')" '"duplicate": true'
+ok "duplicate of a done mission is not recreated" "$(api "$TOK" create_mission '{"title":"Clôturer transfert Le Gabz","expected":"x","reason":"doublon"}')" '"status": "done"'
+NEW=$(api "$TOK" create_mission '{"title":"Préparer mise en ligne BKS","expected":"Site en production","priority":"P0","project_id":"30000000-0000-0000-0000-000000000001","reason":"P0 DG"}' "'req-2'")
+ok "create mission (default assignee = owner)" "$NEW" "\"assignee_id\": \"$OWNER\""
+ok "creation audited in os_audit as the agent" "$(q "select actor_id from os_audit a join os_tasks t on t.id=a.task_id where t.title='Préparer mise en ligne BKS'")" "$AGENT_USER"
+ok "assign to a member" "$(api "$TOK" create_mission '{"title":"Brief commercial BKS","expected":"Script","assignee_id":"00000000-0000-0000-0000-00000000000c","reason":"délégation"}')" '"assignee_id": "00000000-0000-0000-0000-00000000000c"'
+ok "assign to a stranger refused" "$(api "$TOK" create_mission '{"title":"X1","expected":"x","assignee_id":"'$OTHER'","reason":"test refus"}')" "assignee_not_member"
+ok "assign to an agent refused" "$(api "$TOK" create_mission '{"title":"X2","expected":"x","assignee_id":"'$AGENT_USER'","reason":"test refus"}')" "assignee_is_agent"
+ok "project from another org refused" "$(api "$TOK" create_mission '{"title":"X3","expected":"x","project_id":"30000000-0000-0000-0000-000000000002","reason":"test refus"}')" "violates foreign key"
+ok "start a mission" "$(api "$TOK" set_mission_status '{"id":"40000000-0000-0000-0000-000000000001","status":"doing","reason":"démarrage"}')" '"status": "doing"'
+ok "submit needs evidence (trigger rules kept)" "$(api "$TOK" set_mission_status '{"id":"40000000-0000-0000-0000-000000000001","status":"submitted","reason":"fini"}')" "invalid task transition"
+ok "submit with evidence" "$(api "$TOK" set_mission_status '{"id":"40000000-0000-0000-0000-000000000001","status":"submitted","evidence":"https://bks.example/recette","reason":"fini"}')" '"status": "submitted"'
+ok "validate needs the validate scope" "$(api "$TOK" set_mission_status '{"id":"40000000-0000-0000-0000-000000000001","status":"done","reason":"validé"}')" "agent_scope_missing:validate"
+ok "get_mission shows history" "$(api "$TOK" get_mission '{"id":"40000000-0000-0000-0000-000000000001"}')" '"to": "submitted"'
+
+echo "Plan, decisions, reports"
+ok "update project logs os_plan_changes" "$(api "$TOK" update_project '{"id":"30000000-0000-0000-0000-000000000001","outcome":"Produit en ligne + machine commerciale","reason":"P0 DG"}')" "machine commerciale"
+ok "project change attributed to agent" "$(q "select actor_id from os_plan_changes where entity='project'")" "$AGENT_USER"
+ok "update goal via os_replan_goal, due protected" "$(api "$TOK" update_goal '{"id":"20000000-0000-0000-0000-000000000001","due_on":"2027-12-31","reason":"x de test"}')" "due_change_needs_confirmation"
+ok "update goal metric" "$(api "$TOK" update_goal '{"id":"20000000-0000-0000-0000-000000000001","metric":"CA 2027 ≥ 500 k€","reason":"chiffrer"}')" "500 k€"
+ok "create SOP" "$(api "$TOK" create_sop '{"title":"Lancement produit","pole":"Delivery","steps":"Recette\nMise en ligne","reason":"SOP"}')" '"version": 1'
+ok "create SOP again = version 2" "$(api "$TOK" create_sop '{"title":"Lancement produit","steps":"Recette\nMise en ligne\nAnnonce","reason":"SOP v2"}')" '"version": 2'
+ok "record decision" "$(api "$TOK" record_decision '{"title":"P0 = BKS, Bassin Renov, Livroum!","rationale":"Priorités DG validées le 10/12"}')" "Priorités DG"
+ok "daily report upsert" "$(api "$TOK" upsert_report '{"day":"2026-12-10","title":"Rapport DG","body":"v1"}')" '"body": "v1"'
+ok "daily report updated in place" "$(api "$TOK" upsert_report '{"day":"2026-12-10","title":"Rapport DG","body":"v2"}')" '"body": "v2"'
+ok "one report per day" "$(q "select count(*) from os_reports")" "1"
+ok "owner reads the report" "$(q "$(as_owner $OWNER) select body from os_reports;" | tail -1)" "v2"
+ok "team scope off by default" "$(api "$TOK" invite_member '{"email":"x@y.fr","display_name":"X","reason":"embauche"}')" "agent_scope_missing:team"
+ok "unknown action" "$(api "$TOK" drop_everything '{}')" "unknown_action"
+ok "journal readable by agent" "$(api "$TOK" journal '{"limit":5}')" '"action":'
+ok "owner reads the journal" "$(q "$(as_owner $OWNER) select count(*)>5 from os_agent_journal;" | tail -1)" "t"
+ok "other owner cannot read the journal" "$(q "$(as_owner $OTHER) select count(*) from os_agent_journal;" | tail -1)" "0"
+
+echo "Revocation and rotation"
+AID=$(q "select id from os_agents limit 1")
+ROT=$(q "$(as_owner $OWNER) select public.os_agent_rotate('$AID')->>'token';" | tail -1)
+ok "old token dead after rotation" "$(api "$TOK" context '{}')" "agent_unauthorized"
+ok "new token works" "$(api "$ROT" context '{}')" '"name": "Axium"'
+ok "agent cannot manage agents" "$(q "set role authenticated; select set_config('request.jwt.claim.sub','$AGENT_USER',false); select public.os_agent_revoke('$AID');")" "forbidden"
+q "$(as_owner $OWNER) select public.os_agent_revoke('$AID');" >/dev/null
+ok "revoked token refused" "$(api "$ROT" context '{}')" "agent_unauthorized"
+ok "revoked agent identity loses owner rights at once" "$(q "set role authenticated; select set_config('request.jwt.claim.sub','$AGENT_USER',false); select public.os_replan_task('$ORG','40000000-0000-0000-0000-000000000001','t','x','P2',null,'$OWNER','forge');")" "forbidden"
+ok "data untouched after forged attempt" "$(q "select priority from os_tasks where id='40000000-0000-0000-0000-000000000001'")" "P0"
+
+echo "Human flows unchanged"
+ok "owner still creates a mission" "$(q "$(as_owner $OWNER) insert into os_tasks(org_id,assignee_id,title,pole,expected) values ('$ORG','$OWNER','Owner task','DG','x') returning title;" | tail -1)" "Owner task"
+ok "member still updates own mission" "$(q "select set_config('request.jwt.claim.sub','$OWNER',false); insert into os_tasks(id,org_id,assignee_id,title,pole,expected) values ('40000000-0000-0000-0000-0000000000aa','$ORG','00000000-0000-0000-0000-00000000000c','Mem','DG','x'); set role authenticated; select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-00000000000c',false); update os_tasks set status='doing' where id='40000000-0000-0000-0000-0000000000aa' returning status;" | tail -1)" "doing"
+ok "no identity still refused (authentication required)" "$(q "set role authenticated; select public.os_replan_task('$ORG','40000000-0000-0000-0000-0000000000aa','t','x','P2',null,'$OWNER','sans identité');")" "forbidden"
+ok "raw SQL without identity still refused" "$(q "update os_tasks set status='doing' where id='40000000-0000-0000-0000-0000000000aa';")" "authentication required"
+
+echo; echo "$pass passed, $fail failed"; [[ $fail -eq 0 ]]

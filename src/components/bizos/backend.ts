@@ -80,7 +80,43 @@ export interface Backend {
     missions: PlannedMission[],
   ): Promise<void>;
   deleteBuild(b: Build): Promise<void>;
+  /** AI agents with their own machine identity (owner only). Throws "agents_missing" before migration 0019. */
+  listAgents(orgId: string): Promise<AgentRow[]>;
+  createAgent(
+    orgId: string,
+    name: string,
+    scopes: string[],
+    expiresAt: string | null,
+  ): Promise<AgentSecret>;
+  rotateAgent(agentId: string): Promise<AgentSecret>;
+  revokeAgent(agentId: string): Promise<void>;
+  agentJournal(orgId: string, limit: number): Promise<AgentJournalRow[]>;
 }
+export type AgentRow = {
+  id: string;
+  org_id: string;
+  name: string;
+  user_id: string;
+  scopes: string[];
+  token_prefix: string;
+  created_at: string;
+  last_used_at: string | null;
+  expires_at: string | null;
+  revoked_at: string | null;
+};
+/** Returned once at creation or rotation; never stored in clear. */
+export type AgentSecret = { id: string; prefix: string; token: string };
+export type AgentJournalRow = {
+  id: number;
+  agent_id: string;
+  action: string;
+  entity: string;
+  entity_id: string | null;
+  reason: string;
+  before: unknown;
+  after: unknown;
+  created_at: string;
+};
 export type BuildInput = {
   title: string;
   client: string;
@@ -276,6 +312,50 @@ export function liveBackend(client: SupabaseClient, userId: string): Backend {
         .eq("org_id", b.org_id)
         .eq("id", b.id);
       if (stageError) fail(stageError);
+    },
+    async listAgents(orgId) {
+      const { data, error } = await client
+        .from("os_agents")
+        .select(
+          "id, org_id, name, user_id, scopes, token_prefix, created_at, last_used_at, expires_at, revoked_at",
+        )
+        .eq("org_id", orgId)
+        .order("created_at", { ascending: false });
+      if (error) {
+        if (/os_agents|schema cache|does not exist/i.test(error.message ?? ""))
+          throw new Error("agents_missing");
+        fail(error);
+      }
+      return (data ?? []) as AgentRow[];
+    },
+    async createAgent(orgId, name, scopes, expiresAt) {
+      const { data, error } = await client.rpc("os_agent_create", {
+        _org: orgId,
+        _name: name,
+        _scopes: scopes,
+        _expires_at: expiresAt,
+      });
+      if (error) fail(error);
+      return data as AgentSecret;
+    },
+    async rotateAgent(agentId) {
+      const { data, error } = await client.rpc("os_agent_rotate", { _agent: agentId });
+      if (error) fail(error);
+      return data as AgentSecret;
+    },
+    async revokeAgent(agentId) {
+      const { error } = await client.rpc("os_agent_revoke", { _agent: agentId });
+      if (error) fail(error);
+    },
+    async agentJournal(orgId, limit) {
+      const { data, error } = await client
+        .from("os_agent_journal")
+        .select("id, agent_id, action, entity, entity_id, reason, before, after, created_at")
+        .eq("org_id", orgId)
+        .order("id", { ascending: false })
+        .limit(limit);
+      if (error) fail(error);
+      return (data ?? []) as AgentJournalRow[];
     },
     async deleteBuild(b) {
       const { error } = await client
@@ -625,6 +705,46 @@ export function demoBackend(): Backend {
   ];
   const wait = () => new Promise((r) => setTimeout(r, 120));
   const builds: Build[] = demoBuilds("org-nova", at);
+  const agents: AgentRow[] = [
+    {
+      id: "ag-dg",
+      org_id: "org-nova",
+      name: "DG IA (exemple)",
+      user_id: "u-agent-dg",
+      scopes: ["read", "missions", "plan", "decisions", "reports"],
+      token_prefix: "3f9a1c07",
+      created_at: at(-6, 9),
+      last_used_at: at(0, 8),
+      expires_at: null,
+      revoked_at: null,
+    },
+  ];
+  const journal: (AgentJournalRow & { org_id: string })[] = [
+    {
+      id: 2,
+      org_id: "org-nova",
+      agent_id: "ag-dg",
+      action: "update_mission",
+      entity: "task",
+      entity_id: null,
+      reason: "Arbitrage DG : priorité ramenée à P1, le client a décalé sa recette.",
+      before: { priority: "P0" },
+      after: { priority: "P1" },
+      created_at: at(0, 8),
+    },
+    {
+      id: 1,
+      org_id: "org-nova",
+      agent_id: "ag-dg",
+      action: "upsert_report",
+      entity: "report",
+      entity_id: null,
+      reason: "",
+      before: null,
+      after: { title: "Rapport DG" },
+      created_at: at(-1, 19),
+    },
+  ];
   const byOrg = <T extends { org_id: string }>(list: T[], id: string) =>
     list.filter((x) => x.org_id === id);
   const findTask = (id: string) => tasks.find((x) => x.id === id);
@@ -821,6 +941,49 @@ export function demoBackend(): Backend {
       await wait();
       const i = builds.findIndex((x) => x.id === b.id);
       if (i >= 0) builds.splice(i, 1);
+    },
+    // Demo agents: fictional rows, tokens visibly fake and accepted by nothing.
+    async listAgents(orgId) {
+      await wait();
+      return agents.filter((a) => a.org_id === orgId).map((a) => ({ ...a, scopes: [...a.scopes] }));
+    },
+    async createAgent(orgId, name, scopes, expiresAt) {
+      await wait();
+      const id = uid("ag");
+      const prefix = Math.random().toString(16).slice(2, 10).padEnd(8, "0");
+      agents.unshift({
+        id,
+        org_id: orgId,
+        name,
+        user_id: uid("u"),
+        scopes,
+        token_prefix: prefix,
+        created_at: new Date().toISOString(),
+        last_used_at: null,
+        expires_at: expiresAt,
+        revoked_at: null,
+      });
+      return { id, prefix, token: `biiz_ag_${prefix}_DEMO-cle-fictive-inutilisable` };
+    },
+    async rotateAgent(agentId) {
+      await wait();
+      const a = agents.find((x) => x.id === agentId);
+      if (!a || a.revoked_at) throw new Error("Agent révoqué.");
+      a.token_prefix = Math.random().toString(16).slice(2, 10).padEnd(8, "0");
+      return {
+        id: a.id,
+        prefix: a.token_prefix,
+        token: `biiz_ag_${a.token_prefix}_DEMO-cle-fictive-inutilisable`,
+      };
+    },
+    async revokeAgent(agentId) {
+      await wait();
+      const a = agents.find((x) => x.id === agentId);
+      if (a && !a.revoked_at) a.revoked_at = new Date().toISOString();
+    },
+    async agentJournal(orgId, limit) {
+      await wait();
+      return journal.filter((j) => j.org_id === orgId).slice(0, limit);
     },
   };
 }

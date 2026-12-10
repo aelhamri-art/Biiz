@@ -23,8 +23,10 @@ import { Route as OsDemoRouteImport } from './routes/os_.demo'
 import { Route as RCodeRouteImport } from './routes/r.$code'
 import { Route as SalesAuthRouteImport } from './routes/sales_.auth'
 import { Route as AuthenticatedOsConsoleRouteImport } from './routes/_authenticated/os_.console'
+import { Route as ApiAgentMcpRouteImport } from './routes/api/agent/mcp'
 import { Route as ApiPublicBiizDotjsRouteImport } from './routes/api/public/biiz[.]js'
 import { Route as ApiPublicTrackRouteImport } from './routes/api/public/track'
+import { Route as ApiAgentV1ActionRouteImport } from './routes/api/agent/v1.$action'
 import { Route as ApiPublicIngestSourceIdRouteImport } from './routes/api/public/ingest.$sourceId'
 
 const IndexRoute = IndexRouteImport.update({
@@ -96,6 +98,11 @@ const AuthenticatedOsConsoleRoute = AuthenticatedOsConsoleRouteImport.update({
   path: '/os/console',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const ApiAgentMcpRoute = ApiAgentMcpRouteImport.update({
+  id: '/api/agent/mcp',
+  path: '/api/agent/mcp',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicBiizDotjsRoute = ApiPublicBiizDotjsRouteImport.update({
   id: '/api/public/biiz.js',
   path: '/api/public/biiz.js',
@@ -104,6 +111,11 @@ const ApiPublicBiizDotjsRoute = ApiPublicBiizDotjsRouteImport.update({
 const ApiPublicTrackRoute = ApiPublicTrackRouteImport.update({
   id: '/api/public/track',
   path: '/api/public/track',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAgentV1ActionRoute = ApiAgentV1ActionRouteImport.update({
+  id: '/api/agent/v1/$action',
+  path: '/api/agent/v1/$action',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicIngestSourceIdRoute = ApiPublicIngestSourceIdRouteImport.update({
@@ -126,8 +138,10 @@ export interface FileRoutesByFullPath {
   '/r/$code': typeof RCodeRoute
   '/sales/auth': typeof SalesAuthRoute
   '/os/console': typeof AuthenticatedOsConsoleRoute
+  '/api/agent/mcp': typeof ApiAgentMcpRoute
   '/api/public/biiz.js': typeof ApiPublicBiizDotjsRoute
   '/api/public/track': typeof ApiPublicTrackRoute
+  '/api/agent/v1/$action': typeof ApiAgentV1ActionRoute
   '/api/public/ingest/$sourceId': typeof ApiPublicIngestSourceIdRoute
 }
 export interface FileRoutesByTo {
@@ -144,8 +158,10 @@ export interface FileRoutesByTo {
   '/r/$code': typeof RCodeRoute
   '/sales/auth': typeof SalesAuthRoute
   '/os/console': typeof AuthenticatedOsConsoleRoute
+  '/api/agent/mcp': typeof ApiAgentMcpRoute
   '/api/public/biiz.js': typeof ApiPublicBiizDotjsRoute
   '/api/public/track': typeof ApiPublicTrackRoute
+  '/api/agent/v1/$action': typeof ApiAgentV1ActionRoute
   '/api/public/ingest/$sourceId': typeof ApiPublicIngestSourceIdRoute
 }
 export interface FileRoutesById {
@@ -164,8 +180,10 @@ export interface FileRoutesById {
   '/r/$code': typeof RCodeRoute
   '/sales_/auth': typeof SalesAuthRoute
   '/_authenticated/os_/console': typeof AuthenticatedOsConsoleRoute
+  '/api/agent/mcp': typeof ApiAgentMcpRoute
   '/api/public/biiz.js': typeof ApiPublicBiizDotjsRoute
   '/api/public/track': typeof ApiPublicTrackRoute
+  '/api/agent/v1/$action': typeof ApiAgentV1ActionRoute
   '/api/public/ingest/$sourceId': typeof ApiPublicIngestSourceIdRoute
 }
 export interface FileRouteTypes {
@@ -184,8 +202,10 @@ export interface FileRouteTypes {
     | '/r/$code'
     | '/sales/auth'
     | '/os/console'
+    | '/api/agent/mcp'
     | '/api/public/biiz.js'
     | '/api/public/track'
+    | '/api/agent/v1/$action'
     | '/api/public/ingest/$sourceId'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -202,8 +222,10 @@ export interface FileRouteTypes {
     | '/r/$code'
     | '/sales/auth'
     | '/os/console'
+    | '/api/agent/mcp'
     | '/api/public/biiz.js'
     | '/api/public/track'
+    | '/api/agent/v1/$action'
     | '/api/public/ingest/$sourceId'
   id:
     | '__root__'
@@ -221,8 +243,10 @@ export interface FileRouteTypes {
     | '/r/$code'
     | '/sales_/auth'
     | '/_authenticated/os_/console'
+    | '/api/agent/mcp'
     | '/api/public/biiz.js'
     | '/api/public/track'
+    | '/api/agent/v1/$action'
     | '/api/public/ingest/$sourceId'
   fileRoutesById: FileRoutesById
 }
@@ -235,8 +259,10 @@ export interface RootRouteChildren {
   OsDemoRoute: typeof OsDemoRoute
   RCodeRoute: typeof RCodeRoute
   SalesAuthRoute: typeof SalesAuthRoute
+  ApiAgentMcpRoute: typeof ApiAgentMcpRoute
   ApiPublicBiizDotjsRoute: typeof ApiPublicBiizDotjsRoute
   ApiPublicTrackRoute: typeof ApiPublicTrackRoute
+  ApiAgentV1ActionRoute: typeof ApiAgentV1ActionRoute
   ApiPublicIngestSourceIdRoute: typeof ApiPublicIngestSourceIdRoute
 }
 
@@ -340,6 +366,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedOsConsoleRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/agent/mcp': {
+      id: '/api/agent/mcp'
+      path: '/api/agent/mcp'
+      fullPath: '/api/agent/mcp'
+      preLoaderRoute: typeof ApiAgentMcpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/biiz.js': {
       id: '/api/public/biiz.js'
       path: '/api/public/biiz.js'
@@ -352,6 +385,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/track'
       fullPath: '/api/public/track'
       preLoaderRoute: typeof ApiPublicTrackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/agent/v1/$action': {
+      id: '/api/agent/v1/$action'
+      path: '/api/agent/v1/$action'
+      fullPath: '/api/agent/v1/$action'
+      preLoaderRoute: typeof ApiAgentV1ActionRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/ingest/$sourceId': {
@@ -394,8 +434,10 @@ const rootRouteChildren: RootRouteChildren = {
   OsDemoRoute: OsDemoRoute,
   RCodeRoute: RCodeRoute,
   SalesAuthRoute: SalesAuthRoute,
+  ApiAgentMcpRoute: ApiAgentMcpRoute,
   ApiPublicBiizDotjsRoute: ApiPublicBiizDotjsRoute,
   ApiPublicTrackRoute: ApiPublicTrackRoute,
+  ApiAgentV1ActionRoute: ApiAgentV1ActionRoute,
   ApiPublicIngestSourceIdRoute: ApiPublicIngestSourceIdRoute,
 }
 export const routeTree = rootRouteImport

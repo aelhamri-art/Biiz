@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import {
+  Bot,
   BookOpen,
   Briefcase,
   Command as CommandIcon,
@@ -27,6 +28,7 @@ import {
 import { Palette, type PaletteAction, type View } from "./command";
 import { ErrorLine, Label, Modal, errorText } from "./primitives";
 import { LoukasStudio, type LoukasAi } from "./loukas";
+import { AgentsPanel } from "./agents";
 
 export type Advisor = (
   orgId: string,
@@ -92,9 +94,10 @@ export function BizOsApp({
         "3": "crew",
         "4": "procedures",
         "5": "loukas",
+        "6": "agents",
       };
       const next = views[e.key];
-      if (next && ((next !== "crew" && next !== "loukas") || owner)) {
+      if (next && ((next !== "crew" && next !== "loukas" && next !== "agents") || owner)) {
         if (inPortfolio && os.org) os.select(os.org.id);
         setView(next);
       }
@@ -144,6 +147,7 @@ export function BizOsApp({
     { id: "crew", label: "Équipage", icon: <Users size={16} />, show: owner },
     { id: "procedures", label: "Procédures", icon: <BookOpen size={16} />, show: true },
     { id: "loukas", label: "Loukas", icon: <Sparkles size={16} />, show: owner },
+    { id: "agents", label: "Agents IA", icon: <Bot size={16} />, show: owner },
   ];
   const pending = s?.inbox.filter((i) => !i.processed).length ?? 0;
 
@@ -330,6 +334,7 @@ export function BizOsApp({
             {view === "flow" && <Flow s={s} onOpen={setMission} />}
             {view === "crew" && owner && <Crew s={s} onOpen={setMission} />}
             {view === "procedures" && <Procedures s={s} />}
+            {view === "agents" && owner && <AgentsPanel s={s} backend={backend} />}
             {view === "loukas" && owner && (
               <LoukasStudio
                 s={s}

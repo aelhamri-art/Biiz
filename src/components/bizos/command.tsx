@@ -8,6 +8,7 @@ import {
   Inbox,
   LayoutGrid,
   Radar,
+  Bot,
   Sparkles,
   Target,
   Users,
@@ -17,7 +18,7 @@ import { useState, type ReactNode } from "react";
 import type { Org, Snapshot } from "@/lib/bizos";
 import { STATUS_COLOR, Dot } from "./primitives";
 
-export type View = "bridge" | "flow" | "crew" | "procedures" | "loukas" | "portfolio";
+export type View = "bridge" | "flow" | "crew" | "procedures" | "loukas" | "agents" | "portfolio";
 export type PaletteAction =
   | { type: "capture"; text: string }
   | { type: "mission"; text: string }
@@ -204,6 +205,17 @@ export function Palette({
                   >
                     <Row icon={<Sparkles size={16} />} hint="5">
                       Loukas · projet client
+                    </Row>
+                  </Command.Item>
+                )}
+                {s?.owner && (
+                  <Command.Item
+                    value="agents ia chatgpt dg clé api automatisation journal"
+                    onSelect={() => run({ type: "view", view: "agents" })}
+                    className={item}
+                  >
+                    <Row icon={<Bot size={16} />} hint="6">
+                      Agents IA · clés et journal
                     </Row>
                   </Command.Item>
                 )}
