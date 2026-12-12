@@ -1056,6 +1056,133 @@ export type Database = {
         }
         Relationships: []
       }
+      os_agent_journal: {
+        Row: {
+          action: string
+          actor_id: string
+          after: Json | null
+          agent_id: string
+          args: NonNullable<Json>
+          before: Json | null
+          created_at: string
+          entity: string
+          entity_id: string | null
+          id: number
+          org_id: string
+          reason: string
+          request_id: string | null
+          result: Json | null
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_id: string
+          after?: Json | null
+          agent_id: string
+          args?: NonNullable<Json>
+          before?: Json | null
+          created_at?: string
+          entity?: string
+          entity_id?: string | null
+          id?: never
+          org_id: string
+          reason?: string
+          request_id?: string | null
+          result?: Json | null
+        }
+        Update: {
+          action?: string
+          actor_id?: string
+          after?: Json | null
+          agent_id?: string
+          args?: NonNullable<Json>
+          before?: Json | null
+          created_at?: string
+          entity?: string
+          entity_id?: string | null
+          id?: never
+          org_id?: string
+          reason?: string
+          request_id?: string | null
+          result?: Json | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "os_agent_journal_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "os_agents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "os_agent_journal_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "os_orgs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      os_agents: {
+        Row: {
+          created_at: string
+          created_by: string
+          expires_at: string | null
+          id: string
+          last_used_at: string | null
+          name: string
+          oauth_client_id: string | null
+          org_id: string
+          revoked_at: string | null
+          revoked_by: string | null
+          scopes: string[]
+          token_hash: string
+          token_prefix: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by: string
+          expires_at?: string | null
+          id?: string
+          last_used_at?: string | null
+          name: string
+          oauth_client_id?: string | null
+          org_id: string
+          revoked_at?: string | null
+          revoked_by?: string | null
+          scopes: string[]
+          token_hash: string
+          token_prefix: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          expires_at?: string | null
+          id?: string
+          last_used_at?: string | null
+          name?: string
+          oauth_client_id?: string | null
+          org_id?: string
+          revoked_at?: string | null
+          revoked_by?: string | null
+          scopes?: string[]
+          token_hash?: string
+          token_prefix?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "os_agents_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "os_orgs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       os_audit: {
         Row: {
           actor_id: string
@@ -1315,6 +1442,89 @@ export type Database = {
           },
         ]
       }
+      os_oauth_clients: {
+        Row: {
+          client_id: string
+          client_name: string
+          created_at: string
+          redirect_uris: string[]
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          client_name: string
+          created_at?: string
+          redirect_uris: string[]
+        }
+        Update: {
+          client_id?: string
+          client_name?: string
+          created_at?: string
+          redirect_uris?: string[]
+        }
+        Relationships: []
+      }
+      os_oauth_codes: {
+        Row: {
+          agent_name: string
+          approved_by: string
+          client_id: string
+          code_challenge: string
+          code_hash: string
+          created_at: string
+          expires_at: string
+          org_id: string
+          redirect_uri: string
+          resource: string | null
+          scopes: string[]
+          used_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          agent_name: string
+          approved_by: string
+          client_id: string
+          code_challenge: string
+          code_hash: string
+          created_at?: string
+          expires_at?: string
+          org_id: string
+          redirect_uri: string
+          resource?: string | null
+          scopes: string[]
+          used_at?: string | null
+        }
+        Update: {
+          agent_name?: string
+          approved_by?: string
+          client_id?: string
+          code_challenge?: string
+          code_hash?: string
+          created_at?: string
+          expires_at?: string
+          org_id?: string
+          redirect_uri?: string
+          resource?: string | null
+          scopes?: string[]
+          used_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "os_oauth_codes_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "os_oauth_clients"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "os_oauth_codes_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "os_orgs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       os_orgs: {
         Row: {
           company_id: string | null
@@ -1514,6 +1724,51 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "os_receivables_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "os_orgs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      os_reports: {
+        Row: {
+          author_id: string
+          body: string
+          created_at: string
+          day: string
+          id: string
+          kind: string
+          org_id: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          author_id?: string
+          body: string
+          created_at?: string
+          day: string
+          id?: string
+          kind?: string
+          org_id: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          author_id?: string
+          body?: string
+          created_at?: string
+          day?: string
+          id?: string
+          kind?: string
+          org_id?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "os_reports_org_id_fkey"
             columns: ["org_id"]
             isOneToOne: false
             referencedRelation: "os_orgs"
@@ -2497,6 +2752,15 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      agent_api: {
+        Args: {
+          p_action: string
+          p_args?: Json
+          p_request_id?: string
+          p_token: string
+        }
+        Returns: Json
+      }
       bi_record_ingest: {
         Args: {
           _accepted: number
@@ -2533,6 +2797,47 @@ export type Database = {
         Returns: number
       }
       member_role: { Args: { _user: string; _ws: string }; Returns: string }
+      oauth_approve: {
+        Args: {
+          _agent_name: string
+          _client_id: string
+          _code_challenge: string
+          _org: string
+          _redirect_uri: string
+          _resource?: string
+          _scopes: string[]
+        }
+        Returns: string
+      }
+      oauth_client: { Args: { _client_id: string }; Returns: Json }
+      oauth_register: {
+        Args: { _client_name: string; _redirect_uris: string[] }
+        Returns: Json
+      }
+      oauth_token: {
+        Args: {
+          _client_id: string
+          _code: string
+          _code_verifier: string
+          _redirect_uri: string
+        }
+        Returns: Json
+      }
+      os_agent_create: {
+        Args: {
+          _expires_at?: string
+          _name: string
+          _org: string
+          _scopes: string[]
+        }
+        Returns: Json
+      }
+      os_agent_revoke: { Args: { _agent: string }; Returns: undefined }
+      os_agent_rotate: { Args: { _agent: string }; Returns: Json }
+      os_agent_set_scopes: {
+        Args: { _agent: string; _scopes: string[] }
+        Returns: undefined
+      }
       os_claim_invites: { Args: Record<PropertyKey, never>; Returns: number }
       os_dependency_readiness: {
         Args: { _org: string }
