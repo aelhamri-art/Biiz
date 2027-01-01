@@ -523,7 +523,7 @@ export function BizOsApp({
  * This is navigation over the same authenticated views and backend, not a second OS.
  * Workspace selection and server-side authorization remain unchanged.
  */
-function AgencyNavigation({
+export function AgencyNavigation({
   live, owner, ready, multiple, inPortfolio, view, organisation, consoleHref,
   onView, onPortfolio, onDecision, onMission, onProject,
 }: {
@@ -533,8 +533,8 @@ function AgencyNavigation({
   multiple: boolean;
   inPortfolio: boolean;
   view: View;
-  organisation?: string;
-  consoleHref?: string;
+  organisation?: string | undefined;
+  consoleHref?: string | undefined;
   onView: (view: View) => void;
   onPortfolio: () => void;
   onDecision: () => void;
