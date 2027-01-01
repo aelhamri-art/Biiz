@@ -47,9 +47,19 @@ export type ManagementOverview = {
   receipts: {receivable_id:string;amount_cents:number;received_on:string}[];
   marketing: {id:string;name:string}[];
 };
+export type DailyReport = {
+  id: string;
+  day: string;
+  kind: string;
+  title: string;
+  body: string;
+  author_id: string;
+  updated_at: string;
+};
 export interface Backend {
   mode: "live" | "demo";
   managementOverview?(orgId:string): Promise<ManagementOverview>;
+  listDailyReports?(orgId: string, day: string): Promise<DailyReport[]>;
   userId: string;
   listOrgs(): Promise<Org[]>;
   load(org: Org): Promise<Snapshot>;
@@ -166,6 +176,14 @@ export function liveBackend(client: SupabaseClient, userId: string): Backend {
   return {
     mode: "live",
     userId,
+    async listDailyReports(orgId, day) {
+      const { data, error } = await client.from("os_reports")
+        .select("id,day,kind,title,body,author_id,updated_at")
+        .eq("org_id", orgId).eq("day", day)
+        .order("updated_at", { ascending: false });
+      if (error) fail(error);
+      return (data ?? []) as DailyReport[];
+    },
     async managementOverview(orgId) {
       const org = await client.from("os_orgs").select("id").eq("id",orgId).eq("owner_id",userId).maybeSingle();
       if(org.error) fail(org.error);
