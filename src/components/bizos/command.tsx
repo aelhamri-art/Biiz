@@ -18,7 +18,7 @@ import { useState, type ReactNode } from "react";
 import type { Org, Snapshot } from "@/lib/bizos";
 import { STATUS_COLOR, Dot } from "./primitives";
 
-export type View = "bridge" | "flow" | "crew" | "procedures" | "loukas" | "agents" | "portfolio";
+export type View = "growth" | "studio" | "bridge" | "flow" | "crew" | "procedures" | "loukas" | "agents" | "portfolio";
 export type PaletteAction =
   | { type: "capture"; text: string }
   | { type: "mission"; text: string }
@@ -84,11 +84,11 @@ export function Palette({
       <D.Portal>
         <D.Overlay className="fixed inset-0 z-50 bg-black/55 backdrop-blur-[3px] data-[state=open]:animate-in data-[state=open]:fade-in-0" />
         <D.Content className="bz-scope fixed left-1/2 top-[14vh] z-50 w-[calc(100%-24px)] max-w-xl -translate-x-1/2 overflow-hidden rounded-[24px] border border-[var(--bz-line-hi)] bg-[#0d0f14]/98 shadow-[0_30px_120px_-20px_rgba(0,0,0,.8)] outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-[.98]">
-          <D.Title className="sr-only">Commande BizOS</D.Title>
+          <D.Title className="sr-only">Commande AXIUM HQ</D.Title>
           <D.Description className="sr-only">
             Capture une idée, crée une mission ou navigue.
           </D.Description>
-          <Command label="Commande BizOS" loop>
+          <Command label="Commande AXIUM HQ" loop>
             <div className="flex items-center gap-3 border-b border-[var(--bz-line)] px-5">
               <Zap size={17} className="text-[var(--bz-signal)]" />
               <Command.Input
@@ -165,7 +165,7 @@ export function Palette({
                   className={item}
                 >
                   <Row icon={<Radar size={16} />} hint="1">
-                    Le Pont
+                    Direction générale
                   </Row>
                 </Command.Item>
                 <Command.Item
@@ -174,7 +174,7 @@ export function Palette({
                   className={item}
                 >
                   <Row icon={<Briefcase size={16} />} hint="2">
-                    Flux des missions
+                    Missions opérationnelles
                   </Row>
                 </Command.Item>
                 {owner && (
@@ -184,7 +184,7 @@ export function Palette({
                     className={item}
                   >
                     <Row icon={<Users size={16} />} hint="3">
-                      Équipage
+                      Équipe
                     </Row>
                   </Command.Item>
                 )}
@@ -204,7 +204,7 @@ export function Palette({
                     className={item}
                   >
                     <Row icon={<Sparkles size={16} />} hint="5">
-                      Loukas · projet client
+                      Studio · production
                     </Row>
                   </Command.Item>
                 )}

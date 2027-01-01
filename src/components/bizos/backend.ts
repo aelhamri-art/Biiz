@@ -42,8 +42,14 @@ export type TriageAction =
   | { type: "decision"; title: string; rationale: string }
   | { type: "archive" };
 
+export type ManagementOverview = {
+  receivables: {id:string;label:string;amount_cents:number;due_on:string|null}[];
+  receipts: {receivable_id:string;amount_cents:number;received_on:string}[];
+  marketing: {id:string;name:string}[];
+};
 export interface Backend {
   mode: "live" | "demo";
+  managementOverview?(orgId:string): Promise<ManagementOverview>;
   userId: string;
   listOrgs(): Promise<Org[]>;
   load(org: Org): Promise<Snapshot>;
@@ -160,6 +166,18 @@ export function liveBackend(client: SupabaseClient, userId: string): Backend {
   return {
     mode: "live",
     userId,
+    async managementOverview(orgId) {
+      const org = await client.from("os_orgs").select("id").eq("id",orgId).eq("owner_id",userId).maybeSingle();
+      if(org.error) fail(org.error);
+      if(!org.data) throw new Error("Accès direction requis.");
+      const [receivables,receipts,workspaces] = await Promise.all([
+        rows<ManagementOverview["receivables"][number]>("os_receivables",orgId),
+        rows<ManagementOverview["receipts"][number]>("os_receipts",orgId),
+        client.from("workspaces").select("id,name").eq("app","marketing").order("name").limit(500),
+      ]);
+      if(workspaces.error) fail(workspaces.error);
+      return {receivables,receipts,marketing:(workspaces.data??[]) as ManagementOverview["marketing"]};
+    },
     async listOrgs() {
       const { error } = await client.rpc("os_claim_invites");
       if (error) fail(error);
