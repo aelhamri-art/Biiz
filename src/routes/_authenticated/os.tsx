@@ -11,7 +11,7 @@ import { MaximusOrb } from "@/components/biiz/maximus-orb";
 // BizOS: same os_* tables, RLS and transition rules as the console (/os/console). Only the experience changes.
 export const Route = createFileRoute("/_authenticated/os")({
   head: () => ({
-    meta: [{ title: "BizOS — Tour de contrôle" }, { name: "robots", content: "noindex,nofollow" }],
+    meta: [{ title: "AXIUM HQ — Direction générale" }, { name: "robots", content: "noindex,nofollow" }],
   }),
   component: BizOsRoute,
 });
