@@ -49,6 +49,9 @@ export interface Backend {
   load(org: Org): Promise<Snapshot>;
   portfolio(): Promise<Mission[]>;
   createOrg(name: string): Promise<void>;
+  playbookAvailable?(orgId: string): Promise<boolean>;
+  launchPlaybook?(orgId: string, playbookId: string, mandate: string, projectId: string | null, priority: Priority): Promise<{run_id: string; created: boolean; missions: number}>;
+
   capture(orgId: string, body: string): Promise<void>;
   transition(
     m: Mission,
@@ -198,6 +201,22 @@ export function liveBackend(client: SupabaseClient, userId: string): Backend {
     },
     portfolio: () => rows<Mission>("os_tasks"),
     createOrg: (name) => insert("os_orgs", { name }),
+    async playbookAvailable(orgId) {
+      const { error } = await client.from("os_playbook_runs").select("id").eq("org_id", orgId).limit(1);
+      if (!error) return true;
+      if (["42P01", "PGRST205"].includes(error.code ?? "") || /schema cache|does not exist/i.test(error.message ?? "")) return false;
+      fail(error);
+    },
+    async launchPlaybook(orgId, playbookId, mandate, projectId, priority) {
+      const { data, error } = await client.rpc("os_launch_playbook", {
+        _org: orgId, _playbook: playbookId, _mandate: mandate, _project: projectId, _priority: priority,
+      });
+      if (error) fail(error);
+      if (!data || typeof data.run_id !== "string" || typeof data.created !== "boolean" || !Number.isInteger(data.missions)) {
+        throw new Error("Réponse de lancement invalide ; vérifier le journal avant toute relance.");
+      }
+      return { run_id: data.run_id, created: data.created, missions: data.missions };
+    },
     capture: (orgId, body) => insert("os_inbox", { org_id: orgId, body }),
     async transition(m, to, evidence, blocker, steps) {
       const { data, error } = await client

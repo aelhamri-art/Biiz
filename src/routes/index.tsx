@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { ArrowRight, Megaphone, Radar, Target } from "lucide-react";
+import { ArrowRight, Megaphone, Radar, Briefcase, BookOpen } from "lucide-react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { MaximusMark } from "@/components/biiz/maximus";
@@ -8,17 +8,17 @@ import { BiizMark } from "@/components/biiz/today-app";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "BIIZ — Ton entreprise, en un regard" },
+      { title: "AXIUM HQ — Agence logicielle" },
       {
         name: "description",
         content:
-          "Vendre, faire connaître, piloter : ce qu'il faut faire aujourd'hui sur toutes tes activités, avec Maximus.",
+          "Direction générale, Studio, Growth et Core : l’agence logicielle interne AXIUM GROUP.",
       },
-      { property: "og:title", content: "BIIZ — Ton entreprise, en un regard" },
+      { property: "og:title", content: "AXIUM HQ — Agence logicielle" },
       {
         property: "og:description",
         content:
-          "Vendre, faire connaître, piloter : ce qu'il faut faire aujourd'hui sur toutes tes activités, avec Maximus.",
+          "Direction générale, Studio, Growth et Core : l’agence logicielle interne AXIUM GROUP.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -28,24 +28,10 @@ export const Route = createFileRoute("/")({
 });
 
 const SPACES = [
-  {
-    icon: Target,
-    name: "Vendre",
-    line: "Qui appeler, quoi conclure, ce qui avance dans le pipeline.",
-    color: "var(--bz-amber)",
-  },
-  {
-    icon: Megaphone,
-    name: "Faire connaître",
-    line: "Quoi publier, où, et ce que chaque lien rapporte vraiment.",
-    color: "var(--bz-sky)",
-  },
-  {
-    icon: Radar,
-    name: "Piloter",
-    line: "Objectifs, missions avec preuve, décisions et procédures.",
-    color: "var(--bz-signal)",
-  },
+  { icon: Radar, name: "AXIUM HQ", line: "Direction générale, portefeuille, missions, objectifs et décisions.", color: "var(--bz-signal)" },
+  { icon: Briefcase, name: "AXIUM Studio", line: "Produit, design, développement, qualité, déploiement et maintenance.", color: "var(--bz-amber)" },
+  { icon: Megaphone, name: "AXIUM Growth", line: "Stratégie, acquisition, contenus, conversion, attribution et fidélisation.", color: "var(--bz-sky)" },
+  { icon: BookOpen, name: "AXIUM Core", line: "Référentiel, workflows, agents, données, intégrations et sécurité.", color: "var(--bz-mute)" },
 ];
 
 function Index() {
@@ -53,7 +39,7 @@ function Index() {
   // Signed in already: the product starts at "Aujourd'hui", not on a pitch.
   useEffect(() => {
     void supabase.auth.getSession().then(({ data }) => {
-      if (data.session) void navigate({ to: "/aujourdhui", replace: true });
+      if (data.session) void navigate({ to: "/os", replace: true });
     });
   }, [navigate]);
 
@@ -62,7 +48,7 @@ function Index() {
       <header className="mx-auto flex max-w-5xl items-center justify-between px-6 py-6">
         <span className="flex items-center gap-2.5 text-[15px] font-semibold tracking-tight">
           <BiizMark />
-          BIIZ
+          AXIUM HQ
         </span>
         <Link to="/auth" className="bz-btn bz-btn-ghost text-sm">
           Se connecter
@@ -70,27 +56,26 @@ function Index() {
       </header>
 
       <main className="mx-auto max-w-5xl px-6 pb-16 pt-14 md:pt-24">
-        <p className="bz-eyebrow">BIIZ · par Axium Studios</p>
+        <p className="bz-eyebrow">AXIUM GROUP · 2027</p>
         <h1 className="mt-4 max-w-3xl text-[clamp(40px,7vw,76px)] font-semibold leading-[0.98] tracking-[-0.05em]">
-          Ton entreprise,
+          La direction.
           <br />
-          <span className="text-[var(--bz-mute)]">en un regard.</span>
+          <span className="text-[var(--bz-mute)]">L’agence. Les résultats.</span>
         </h1>
         <p className="mt-6 max-w-xl text-lg leading-relaxed text-[var(--bz-mute)]">
-          Ce qu'il faut faire aujourd'hui, ce qui bloque, ce qui avance — sur toutes tes activités.
-          Moins de temps à organiser, plus de temps à exécuter.
+          Un espace de travail unique pour diriger AXIUM, produire les solutions clients et piloter leur croissance.
         </p>
         <div className="mt-9 flex flex-wrap gap-3">
           <Link to="/auth" className="bz-btn bz-btn-primary">
-            Ouvrir BIIZ
+            Ouvrir AXIUM HQ
             <ArrowRight size={16} />
           </Link>
-          <Link to="/aujourdhui/demo" className="bz-btn bz-btn-ghost">
+          <Link to="/os/demo" className="bz-btn bz-btn-ghost">
             Voir la démo
           </Link>
         </div>
 
-        <div className="mt-20 grid gap-3 md:grid-cols-3">
+        <div className="mt-20 grid gap-3 md:grid-cols-2 lg:grid-cols-4">
           {SPACES.map((s) => (
             <div key={s.name} className="bz-panel p-5">
               <s.icon size={20} style={{ color: s.color }} />
@@ -113,7 +98,7 @@ function Index() {
       </main>
 
       <footer className="mx-auto max-w-5xl px-6 pb-10 text-xs text-[var(--bz-faint)]">
-        BIIZ par Axium Studios
+        AXIUM GROUP · Système opérationnel interne
       </footer>
     </div>
   );

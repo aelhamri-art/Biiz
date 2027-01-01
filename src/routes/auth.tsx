@@ -12,10 +12,10 @@ import { BiizFooter } from "@/components/biiz-footer";
 export const Route = createFileRoute("/auth")({
   head: () => ({
     meta: [
-      { title: "Connexion — BIIZ" },
-      { name: "description", content: "Connectez-vous à BIIZ." },
-      { property: "og:title", content: "Connexion — BIIZ" },
-      { property: "og:description", content: "Connectez-vous à BIIZ." },
+      { title: "Connexion — AXIUM HQ" },
+      { name: "description", content: "Connectez-vous à AXIUM HQ." },
+      { property: "og:title", content: "Connexion — AXIUM HQ" },
+      { property: "og:description", content: "Connectez-vous à AXIUM HQ." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -50,7 +50,7 @@ function AuthPage() {
       else if (next === "/hadal-marketing") navigate({ to: "/hadal-marketing" });
       else if (next === "/os") navigate({ to: "/os" });
       else if (next === "/app") navigate({ to: "/app" });
-      else navigate({ to: "/aujourdhui" });
+      else navigate({ to: "/os" });
     };
     supabase.auth.getSession().then(({ data }) => {
       if (data.session) go();
@@ -92,7 +92,7 @@ function AuthPage() {
       <header className="mx-auto flex w-full max-w-6xl items-center justify-between py-6">
         <Link to="/" className="flex items-center gap-3">
           <span className="biiz-mark">B</span>
-          <span className="text-lg font-semibold">BIIZ</span>
+          <span className="text-lg font-semibold">AXIUM HQ</span>
         </Link>
         <Button asChild variant="ghost" size="sm">
           <Link to="/">
@@ -105,7 +105,7 @@ function AuthPage() {
         <h1 className="text-2xl font-semibold tracking-tight">
           {mode === "in" ? "Connexion" : "Créer un compte"}
         </h1>
-        <p className="mt-3 text-sm text-muted-foreground">BIIZ · AXIUM</p>
+        <p className="mt-3 text-sm text-muted-foreground">AXIUM GROUP · 2027</p>
         <Button variant="outline" className="mt-8 w-full" onClick={google}>
           <svg viewBox="0 0 24 24" aria-hidden="true" className="size-4">
             <path

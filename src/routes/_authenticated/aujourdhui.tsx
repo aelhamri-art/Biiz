@@ -43,7 +43,7 @@ const companyActions: CompanyActions = {
 // BIIZ home: one place for what matters today across every space the person belongs to.
 export const Route = createFileRoute("/_authenticated/aujourdhui")({
   head: () => ({
-    meta: [{ title: "BIIZ — Aujourd'hui" }, { name: "robots", content: "noindex,nofollow" }],
+    meta: [{ title: "AXIUM HQ — Aujourd'hui" }, { name: "robots", content: "noindex,nofollow" }],
   }),
   component: TodayRoute,
 });

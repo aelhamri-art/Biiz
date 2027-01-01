@@ -117,10 +117,10 @@ export function TodayApp({
     <div className="bz-scope bizos pb-36">
       <header className="sticky top-0 z-30 px-3 pt-3 sm:px-5">
         <div className="bz-dock mx-auto flex max-w-5xl items-center gap-3 rounded-[22px] px-4 py-2.5">
-          <a href="/aujourdhui" className="flex items-center gap-2" aria-label="BIIZ — Aujourd'hui">
+          <a href="/aujourdhui" className="flex items-center gap-2" aria-label="AXIUM HQ — Aujourd'hui">
             <BiizMark />
             <span className="hidden text-[15px] font-semibold tracking-tight min-[400px]:inline">
-              BIIZ
+              AXIUM HQ
             </span>
           </a>
           <nav aria-label="Espaces" className="ml-auto flex items-center gap-0.5 sm:gap-1">
@@ -358,7 +358,7 @@ export function TodayApp({
             )}
           </>
         )}
-        <footer className="px-1 pt-6 text-xs text-[var(--bz-faint)]">BIIZ par Axium Studios</footer>
+        <footer className="px-1 pt-6 text-xs text-[var(--bz-faint)]">AXIUM GROUP · 2027</footer>
       </main>
 
       <MaximusDock userId={userId} day={day} ask={ask} disabledReason={maximusDisabled} />

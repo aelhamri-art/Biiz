@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - "src/components/os/**"
+      - "src/components/bizos/**"
+      - "src/test/axium-navigation.test.tsx"
       - "src/lib/os.ts"
       - "src/routes/**"
       - "src/test/os.test.ts"
@@ -58,3 +60,8 @@ jobs:
         run: psql --single-transaction -v ON_ERROR_STOP=1 -f drizzle/migrations/0013_biiz_os_core.sql
       - name: Test isolation, invitations, approvals and receipts
         run: psql -v ON_ERROR_STOP=1 -f docs/biiz-os/test-security.sql
+
+      - name: Apply additive playbook migration
+        run: psql --single-transaction -v ON_ERROR_STOP=1 -f drizzle/migrations/0021_os_playbook_runs.sql
+      - name: Test transactional playbook launch
+        run: psql -v ON_ERROR_STOP=1 -f docs/biiz-os/test-playbooks.sql
