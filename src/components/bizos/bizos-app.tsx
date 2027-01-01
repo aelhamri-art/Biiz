@@ -17,7 +17,8 @@ import type { Signal } from "@/lib/bizos";
 import type { Backend } from "./backend";
 import { useBizOs, PORTFOLIO } from "./use-bizos";
 import { Bridge } from "./bridge";
-import { Crew, Flow, GoalPanel, Portfolio, Procedures } from "./views";
+import { Crew, Flow, GoalPanel, Portfolio } from "./views";
+import { KnowledgePanel } from "./knowledge-panel";
 import {
   DecisionForm,
   GoalForm,
@@ -349,7 +350,7 @@ export function BizOsApp({
             )}
             {view === "flow" && <Flow s={s} onOpen={setMission} />}
             {view === "crew" && owner && <Crew s={s} onOpen={setMission} />}
-            {view === "procedures" && <Procedures s={s} />}
+            {view === "procedures" && <KnowledgePanel s={s} backend={backend} onChanged={os.refresh} />}
             {view === "agents" && owner && <AgentsPanel s={s} backend={backend} />}
             {view === "loukas" && owner && (
               <LoukasStudio
