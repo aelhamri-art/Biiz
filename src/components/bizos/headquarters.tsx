@@ -5,6 +5,7 @@ import type { Snapshot } from "@/lib/bizos";
 import { localDate } from "@/lib/os";
 import { STAGE_LABEL } from "@/lib/loukas";
 import type { Backend } from "./backend";
+import { REPORT_KINDS } from "@/lib/agent-api";
 import type { View } from "./command";
 
 const panel = "rounded-2xl border border-white/10 bg-[#11141a] p-4 sm:p-5";
@@ -34,6 +35,14 @@ export function Headquarters({s,backend,view,onView,onOpenMission,onGoal,onDecis
 }) {
  const [search,setSearch]=useState("");
  const [project,setProject]=useState<string|null>(null);
+ const [reportDay,setReportDay]=useState(()=>localDate());
+ const reportsEnabled=s.owner&&backend.mode==="live"&&view==="bridge"&&!!backend.listDailyReports;
+ const reports=useQuery({
+   queryKey:["axium-daily-reports",backend.mode,backend.userId,s.org.id,reportDay],
+   queryFn:()=>backend.listDailyReports!(s.org.id,reportDay),
+   enabled:reportsEnabled,
+   staleTime:30000,
+ });
  const overview=useQuery({queryKey:["axium-overview",backend.mode,backend.userId,s.org.id],queryFn:()=>backend.managementOverview!(s.org.id),enabled:s.owner&&backend.mode==="live"&&!!backend.managementOverview&&view!=="studio"});
  const builds=useQuery({queryKey:["axium-studio",backend.mode,backend.userId,s.org.id],queryFn:()=>backend.listBuilds(s.org.id),enabled:s.owner&&view==="studio"});
  const today=localDate();
@@ -58,6 +67,24 @@ export function Headquarters({s,backend,view,onView,onOpenMission,onGoal,onDecis
       <div><p className={label}>Reste à encaisser</p><p className="mt-1 text-xl tabular-nums">{money?euro(money.outstanding):"—"}</p></div>
       <div>{consoleHref&&<a href={consoleHref} className={action}><Wallet size={15}/> Gestion financière <ArrowUpRight size={13}/></a>}<p className="mt-2 text-xs text-slate-400">{overview.isError?"Lecture du registre impossible.":money?"Montants saisis dans le registre existant.":"Données non chargées."}</p></div>
     </div></Section>}
+    {s.owner&&<Section title="Rapports quotidiens">
+      <div className={panel+" space-y-3"}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <label className="flex items-center gap-2 text-sm">Date (Paris)<input aria-label="Date des rapports" type="date" value={reportDay} max={today} onChange={e=>{if(e.target.value)setReportDay(e.target.value);}} className="rounded border border-white/15 bg-transparent p-1 text-slate-100"/></label>
+          {reportsEnabled&&<button type="button" className={action} onClick={()=>void reports.refetch()} disabled={reports.isFetching}>Actualiser les rapports</button>}
+        </div>
+        {!reportsEnabled?<p className={label}>Source de rapports non disponible dans ce mode.</p>:reports.isError?<p role="alert" className="text-sm text-red-300">Lecture des rapports impossible. Réessaie sans interpréter cette erreur comme une absence de données.</p>:reports.isPending?<p className={label}>Lecture des rapports enregistrés…</p>:
+          REPORT_KINDS.map(kind=>{
+            const report=reports.data?.find(r=>r.kind===kind);
+            const slot=kind==="sync_morning"?"06 h — Synchronisation":kind==="dg_daily"?"07 h — Briefing DG":"20 h — Clôture";
+            return <div key={kind} className="border-t border-white/10 pt-3">
+              <p className="text-xs font-semibold text-slate-300">{slot}</p>
+              {report?<details className="mt-1"><summary className="cursor-pointer text-sm font-medium">{report.title}</summary><p className="mt-1 text-xs text-slate-400">Source : registre HQ · Actualisé le {new Date(report.updated_at).toLocaleString("fr-FR",{timeZone:"Europe/Paris"})}</p><p className="mt-2 whitespace-pre-wrap break-words text-sm text-slate-200">{report.body}</p></details>:<p className="mt-1 text-sm text-slate-400">Aucun rapport enregistré pour ce créneau.</p>}
+            </div>;
+          })}
+        <p className={label}>Un rapport enregistré ne constitue pas à lui seul une preuve d'exécution ou de synchronisation.</p>
+      </div>
+    </Section>}
     <Section title="Arbitrages et risques">
       <div className={panel+" divide-y divide-white/10 !py-1"}>{urgent.slice(0,8).map(t=><button type="button" key={t.id} onClick={()=>onOpenMission(t.id)} className="flex w-full items-center gap-3 py-3 text-left"><AlertCircle size={16} className={t.status==="blocked"?"text-red-400":"text-amber-300"}/><span className="min-w-0 flex-1"><span className="block text-sm font-medium">{t.title}</span><span className="block text-xs text-slate-400">{t.status==="blocked"?t.blocker:t.status==="submitted"?"Preuve soumise":t.priority+" · "+t.pole}</span></span><ArrowUpRight size={15}/></button>)}{!urgent.length&&<p className="py-4 text-sm text-slate-400">Aucune mission prioritaire ou bloquée recensée.</p>}<button type="button" className="py-3 text-xs text-slate-300" onClick={()=>onView("flow")}>Consulter toutes les missions →</button></div>
     </Section>
