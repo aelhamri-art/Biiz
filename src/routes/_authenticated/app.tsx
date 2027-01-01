@@ -37,9 +37,9 @@ import { MaximusOrb } from "@/components/biiz/maximus-orb";
 export const Route = createFileRoute("/_authenticated/app")({
   head: () => ({
     meta: [
-      { title: "Faire connaître — BIIZ" },
+      { title: "AXIUM Growth — Marketing" },
       { name: "description", content: "Liens trackés, QR codes, parcours et attribution par projet." },
-      { property: "og:title", content: "Faire connaître — BIIZ" },
+      { property: "og:title", content: "AXIUM Growth — Marketing" },
       { property: "og:description", content: "Liens trackés, QR codes, parcours et attribution par projet." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -213,10 +213,10 @@ function AppPage() {
     <div className="biiz-app min-h-screen bg-background">
       <header className="biiz-topbar border-b bg-card/95">
         <div className="mx-auto grid max-w-[1600px] grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-5 py-3 sm:flex lg:px-8">
-          <Link to="/aujourdhui" aria-label="BIIZ — Aujourd'hui" className="biiz-header-brand mr-2 flex min-w-0 items-center gap-3">
+          <Link to="/os" aria-label="AXIUM HQ" className="biiz-header-brand mr-2 flex min-w-0 items-center gap-3">
             <span className="biiz-mark">B</span>
             <div className="leading-none">
-              <span className="block text-lg font-semibold tracking-tight">BIIZ</span>
+              <span className="block text-lg font-semibold tracking-tight">AXIUM Growth</span>
               <span className="mt-1 block text-[10px] font-medium uppercase text-muted-foreground">Faire connaître</span>
             </div>
           </Link>
@@ -264,14 +264,14 @@ function AppPage() {
 
             <Tabs value={view} onValueChange={(v) => go(v as View)} className="mt-7">
               <div className="biiz-tabs-shell biiz-navigation">
-              <div className="biiz-sidebar-brand"><span className="biiz-mark">B</span><div><span className="text-lg font-semibold">BIIZ</span><span className="biiz-sidebar-label">Faire connaître</span></div></div>
+              <div className="biiz-sidebar-brand"><span className="biiz-mark">A</span><div><span className="text-lg font-semibold">AXIUM Growth</span><span className="biiz-sidebar-label">Faire connaître</span></div></div>
               <TabsList className="biiz-tabs">
                 {VIEWS.map((v) => <TabsTrigger key={v.id} value={v.id}><v.icon />{v.label}</TabsTrigger>)}
               </TabsList>
               <Link to="/aujourdhui" className="biiz-sidebar-os"><Sun />Aujourd'hui · Maximus</Link>
-              <Link to="/os" className="biiz-sidebar-os"><Radar />Piloter</Link>
+              <Link to="/os" className="biiz-sidebar-os"><Radar />AXIUM HQ</Link>
               <ChevronDown className="biiz-tabs-hint" />
-              <div className="biiz-sidebar-footer"><span className="flex items-center gap-2"><Activity className="size-3.5" />Espace collaboratif</span><span className="mt-2 block">BIIZ par Axium Studios</span></div>
+              <div className="biiz-sidebar-footer"><span className="flex items-center gap-2"><Activity className="size-3.5" />Espace collaboratif</span><span className="mt-2 block">AXIUM GROUP</span></div>
               </div>
               <TabsContent value="synthese" className="mt-6">
                 <SubNav value={sub} onChange={(x) => go("synthese", x)} items={[["vue", "Vue d'ensemble", <LayoutDashboard key="v" />], ["equipe", "Équipe", <Users key="e" />]]} />
