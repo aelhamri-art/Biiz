@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { Snapshot, Sop } from "@/lib/bizos";
 import type { Priority } from "@/lib/os";
 import type { Backend } from "./backend";
@@ -38,6 +38,20 @@ export function KnowledgePanel({s,backend,onChanged}: {s: Snapshot; backend: Bac
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState("");
   const [result,setResult] = useState("");
+  const [availability,setAvailability] = useState<"checking"|"ready"|"missing"|"error">("checking");
+  useEffect(()=>{
+    let active=true;
+    setAvailability("checking");
+    if (backend.mode!=="live" || !s.owner || !backend.playbookAvailable) {
+      setAvailability("missing");
+      return;
+    }
+    void backend.playbookAvailable(s.org.id).then(
+      ok=>{if(active)setAvailability(ok?"ready":"missing");},
+      ()=>{if(active)setAvailability("error");},
+    );
+    return ()=>{active=false;};
+  },[backend,s.owner,s.org.id]);
   const counts = useMemo(() => Object.fromEntries(categories.map(c=>[c,s.sops.filter(x=>knowledgeCategory(x)===c).length])),[s.sops]);
   const filtered = useMemo(() => s.sops.filter(x=>knowledgeCategory(x)===category && (!pole||x.pole===pole) && (!query||norm(x.title+" "+x.steps).includes(norm(query)))).sort((a,b)=>a.title.localeCompare(b.title,"fr")),[s.sops,category,pole,query]);
   const pageCount = Math.max(1,Math.ceil(filtered.length/PAGE));
@@ -47,7 +61,7 @@ export function KnowledgePanel({s,backend,onChanged}: {s: Snapshot; backend: Bac
   const selectedSteps = selected && category==="Playbooks" ? playbookSteps(selected.steps) : [];
   const missing = selectedSteps.filter(st=>s.sops.filter(x=>x.version===3&&x.title.split(" — ")[0]===st.code).length!==1);
   const ordered = selectedSteps.every((st,i)=>st.ordinal===i+1);
-  const canLaunch = backend.mode==="live" && s.owner && !!backend.launchPlaybook && selected?.version===2 && selectedSteps.length>0 && ordered && !missing.length && /^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/.test(mandate);
+  const canLaunch = availability==="ready" && backend.mode==="live" && s.owner && !!backend.launchPlaybook && selected?.version===2 && selectedSteps.length>0 && ordered && !missing.length && /^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/.test(mandate);
   const reset = () => {setPage(0);setSelected(null);setResult("");setError("");};
   async function launch() {
     if (!selected || !canLaunch || !backend.launchPlaybook || busy) return;
@@ -82,6 +96,7 @@ export function KnowledgePanel({s,backend,onChanged}: {s: Snapshot; backend: Bac
             <ol className="space-y-2">{selectedSteps.map(st=><li key={st.ordinal} className="border-b border-[var(--bz-line)] pb-2 text-sm"><b>{st.ordinal}. {st.code} — {st.title}</b><p className="text-xs text-[var(--bz-mute)]">Preuve : {st.proof}</p></li>)}</ol>
             {s.owner&&backend.mode==="live"&&<form className="space-y-3 rounded-xl border border-[var(--bz-line)] p-3" onSubmit={e=>{e.preventDefault();void launch();}}>
               <h4 className="font-semibold">Préparer un mandat</h4>
+              {availability!=="ready"&&<p role="status" className="rounded-lg border border-amber-500/30 p-2 text-xs text-amber-200">{availability==="checking"?"Vérification de la base…":availability==="missing"?"Orchestration non activée : la migration doit être appliquée par le pipeline de déploiement.": "Vérification impossible ; aucune mission ne sera créée."}</p>}
               <p className="text-xs text-[var(--bz-mute)]">Crée des missions persistantes dans l'ordre des dépendances, avec preuve attendue. Aucune campagne, publication ou dépense n'est lancée automatiquement. Les SOP RC3 restent à tester.</p>
               <label className="block text-xs">Référence du mandat<input className={field+" mt-1"} value={mandate} onChange={e=>setMandate(e.target.value)} required pattern="[A-Za-z0-9][A-Za-z0-9_-]{0,39}" maxLength={40} placeholder="MANDAT-001"/></label>
               <label className="block text-xs">Projet<select className={field+" mt-1"} value={project} onChange={e=>setProject(e.target.value)}><option value="">Aucun projet associé</option>{s.projects.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}</select></label>
