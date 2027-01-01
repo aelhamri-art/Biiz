@@ -7,7 +7,7 @@ import { demoBackend } from "@/components/bizos/backend";
 export const Route = createFileRoute("/os_/demo")({
   ssr: false,
   head: () => ({
-    meta: [{ title: "BizOS — Démonstration" }, { name: "robots", content: "noindex,nofollow" }],
+    meta: [{ title: "AXIUM HQ — Démonstration" }, { name: "robots", content: "noindex,nofollow" }],
   }),
   component: DemoRoute,
 });
