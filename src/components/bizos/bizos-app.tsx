@@ -16,7 +16,7 @@ import {
 import type { Signal } from "@/lib/bizos";
 import type { Backend } from "./backend";
 import { useBizOs, PORTFOLIO } from "./use-bizos";
-import { Bridge } from "./bridge";
+import { Headquarters } from "./headquarters";
 import { Crew, Flow, GoalPanel, Portfolio } from "./views";
 import { KnowledgePanel } from "./knowledge-panel";
 import {
@@ -99,7 +99,7 @@ export function BizOsApp({
         "6": "agents",
       };
       const next = views[e.key];
-      if (next && ((next !== "crew" && next !== "loukas" && next !== "agents") || owner)) {
+      if (next && ((next !== "crew" && next !== "loukas" && next !== "agents" && next !== "studio") || owner)) {
         if (inPortfolio && os.org) os.select(os.org.id);
         setView(next);
       }
@@ -143,14 +143,20 @@ export function BizOsApp({
     } else setTriage(true);
   }
 
-  const dock: { id: View; label: string; icon: ReactNode; show: boolean }[] = [
-    { id: "bridge", label: "Pont", icon: <Radar size={16} />, show: true },
-    { id: "flow", label: "Flux", icon: <Briefcase size={16} />, show: true },
-    { id: "crew", label: "Équipage", icon: <Users size={16} />, show: owner },
-    { id: "procedures", label: "Procédures", icon: <BookOpen size={16} />, show: true },
-    { id: "loukas", label: "Loukas", icon: <Sparkles size={16} />, show: owner },
-    { id: "agents", label: "Agents IA", icon: <Bot size={16} />, show: owner },
+  const area = view==="growth" ? "growth" : view==="studio"||view==="loukas" ? "studio" : view==="procedures"||view==="agents"||view==="crew" ? "procedures" : "bridge";
+  const dock: {id:View;label:string;icon:ReactNode;show:boolean}[] = [
+    {id:"bridge",label:"HQ",icon:<Radar size={17}/>,show:true},
+    {id:"growth",label:"Growth",icon:<Target size={17}/>,show:true},
+    {id:"studio",label:"Studio",icon:<Briefcase size={17}/>,show:owner},
+    {id:"procedures",label:"Core",icon:<BookOpen size={17}/>,show:true},
   ];
+  const sectionLinks: {id:View;label:string;show:boolean}[] = area==="bridge" ? [
+    {id:"bridge",label:"Direction",show:true},{id:"flow",label:"Missions",show:true}
+  ] : area==="studio" ? [
+    {id:"studio",label:"Production",show:true},{id:"loukas",label:"Dossiers logiciels",show:owner}
+  ] : area==="procedures" ? [
+    {id:"procedures",label:"Référentiel",show:true},{id:"crew",label:"Équipe",show:owner},{id:"agents",label:"Agents IA",show:owner}
+  ] : [];
   const pending = s?.inbox.filter((i) => !i.processed).length ?? 0;
 
   return (
@@ -172,7 +178,7 @@ export function BizOsApp({
             aria-label="AXIUM HQ"
           >
             <Mark />
-            <span className="hidden text-[15px] font-semibold tracking-tight sm:inline">
+            <span className="text-[13px] font-semibold tracking-tight sm:text-[15px]">
               AXIUM<span className="text-[var(--bz-signal)]"> HQ</span>
             </span>
           </a>
@@ -210,11 +216,11 @@ export function BizOsApp({
                   <button
                     key={d.id}
                     type="button"
-                    aria-current={view === d.id ? "page" : undefined}
+                    aria-current={area === d.id ? "page" : undefined}
                     onClick={() => setView(d.id)}
                     className={
                       "flex items-center gap-2 rounded-full px-3.5 py-1.5 text-sm transition " +
-                      (view === d.id
+                      (area === d.id
                         ? "bg-white text-black"
                         : "text-[var(--bz-mute)] hover:text-white")
                     }
@@ -261,7 +267,7 @@ export function BizOsApp({
         {s && !inPortfolio && (
           <nav
             aria-label="Vues (mobile)"
-            className="bz-dock mx-auto mt-2 flex max-w-[1440px] justify-around rounded-[18px] p-1 md:hidden"
+            className="bz-dock mx-auto mt-2 grid max-w-[1440px] grid-cols-4 rounded-[14px] p-1 md:hidden"
           >
             {dock
               .filter((d) => d.show)
@@ -269,11 +275,11 @@ export function BizOsApp({
                 <button
                   key={d.id}
                   type="button"
-                  aria-current={view === d.id ? "page" : undefined}
+                  aria-current={area === d.id ? "page" : undefined}
                   onClick={() => setView(d.id)}
                   className={
-                    "flex flex-1 flex-col items-center gap-0.5 rounded-[14px] py-1.5 text-[10.5px] " +
-                    (view === d.id ? "bg-white/10 text-white" : "text-[var(--bz-mute)]")
+                    "flex flex-1 flex-col items-center gap-0.5 rounded-[10px] py-2 text-[12px] " +
+                    (area === d.id ? "bg-white/10 text-white" : "text-[var(--bz-mute)]")
                   }
                 >
                   {d.icon}
@@ -286,21 +292,12 @@ export function BizOsApp({
 
       <main className="mx-auto max-w-[1440px] px-3 pb-16 pt-5 sm:px-5">
         {banner}
-        <AgencyNavigation
-          live={backend.mode === "live"}
-          owner={owner}
-          ready={!!s && !inPortfolio}
-          multiple={os.multi}
-          inPortfolio={inPortfolio}
-          view={view}
-          organisation={s?.org.name}
-          consoleHref={consoleHref}
-          onView={setView}
-          onPortfolio={() => os.select(PORTFOLIO)}
-          onDecision={() => setCreate({ kind: "decision" })}
-          onMission={() => setCreate({ kind: "mission" })}
-          onProject={() => setCreate({ kind: "project" })}
-        />
+        {s && !inPortfolio && sectionLinks.length>0 && (
+          <nav aria-label="Opérations du pôle" className="mb-5 flex flex-wrap gap-2">
+            {sectionLinks.filter(d=>d.show).map(d=><button type="button" key={d.id} aria-current={view===d.id?"page":undefined} onClick={()=>setView(d.id)} className={"rounded-lg border border-white/10 px-3 py-2 text-xs "+(view===d.id?"bg-white/10 text-white":"text-slate-400")}>{d.label}</button>)}
+            {s.owner&&consoleHref&&area==="bridge"&&<a href={consoleHref} className="rounded-lg border border-white/10 px-3 py-2 text-xs text-slate-400">Finances & administration</a>}
+          </nav>
+        )}
         {os.orgs.isLoading ? (
           <Loading />
         ) : os.orgs.isError ? (
@@ -337,17 +334,7 @@ export function BizOsApp({
           )
         ) : (
           <div key={s.org.id + view}>
-            {view === "bridge" && (
-              <Bridge
-                s={s}
-                onOpenMission={setMission}
-                onSignal={onSignal}
-                onTriage={() => setTriage(true)}
-                onNewGoal={() => setCreate({ kind: "goal" })}
-                onNewMission={() => setCreate({ kind: "mission" })}
-                onGoal={setGoal}
-              />
-            )}
+            {(view==="bridge"||view==="growth"||view==="studio") && <Headquarters s={s} backend={backend} view={view} onView={setView} onOpenMission={setMission} onGoal={setGoal} onDecision={()=>setCreate({kind:"decision"})} onProject={()=>setCreate({kind:"project"})} onMission={()=>setCreate({kind:"mission"})} consoleHref={consoleHref}/>}
             {view === "flow" && <Flow s={s} onOpen={setMission} />}
             {view === "crew" && owner && <Crew s={s} onOpen={setMission} />}
             {view === "procedures" && <KnowledgePanel s={s} backend={backend} onChanged={os.refresh} />}
