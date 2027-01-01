@@ -49,6 +49,7 @@ export interface Backend {
   load(org: Org): Promise<Snapshot>;
   portfolio(): Promise<Mission[]>;
   createOrg(name: string): Promise<void>;
+  playbookAvailable?(orgId: string): Promise<boolean>;
   launchPlaybook?(orgId: string, playbookId: string, mandate: string, projectId: string | null, priority: Priority): Promise<{run_id: string; created: boolean; missions: number}>;
 
   capture(orgId: string, body: string): Promise<void>;
@@ -200,6 +201,12 @@ export function liveBackend(client: SupabaseClient, userId: string): Backend {
     },
     portfolio: () => rows<Mission>("os_tasks"),
     createOrg: (name) => insert("os_orgs", { name }),
+    async playbookAvailable(orgId) {
+      const { error } = await client.from("os_playbook_runs").select("id").eq("org_id", orgId).limit(1);
+      if (!error) return true;
+      if (["42P01", "PGRST205"].includes(error.code ?? "") || /schema cache|does not exist/i.test(error.message ?? "")) return false;
+      fail(error);
+    },
     async launchPlaybook(orgId, playbookId, mandate, projectId, priority) {
       const { data, error } = await client.rpc("os_launch_playbook", {
         _org: orgId, _playbook: playbookId, _mandate: mandate, _project: projectId, _priority: priority,
