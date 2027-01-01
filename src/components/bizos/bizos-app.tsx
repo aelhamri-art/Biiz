@@ -10,6 +10,7 @@ import {
   Radar,
   RefreshCw,
   Sparkles,
+  Target,
   Users,
 } from "lucide-react";
 import type { Signal } from "@/lib/bizos";
@@ -171,7 +172,7 @@ export function BizOsApp({
           >
             <Mark />
             <span className="hidden text-[15px] font-semibold tracking-tight sm:inline">
-              Biz<span className="text-[var(--bz-signal)]">OS</span>
+              AXIUM<span className="text-[var(--bz-signal)]"> OS</span>
             </span>
           </a>
           {orgs.length > 0 && (
@@ -284,6 +285,21 @@ export function BizOsApp({
 
       <main className="mx-auto max-w-[1440px] px-3 pb-16 pt-5 sm:px-5">
         {banner}
+        <AgencyNavigation
+          live={backend.mode === "live"}
+          owner={owner}
+          ready={!!s && !inPortfolio}
+          multiple={os.multi}
+          inPortfolio={inPortfolio}
+          view={view}
+          organisation={s?.org.name}
+          consoleHref={consoleHref}
+          onView={setView}
+          onPortfolio={() => os.select(PORTFOLIO)}
+          onDecision={() => setCreate({ kind: "decision" })}
+          onMission={() => setCreate({ kind: "mission" })}
+          onProject={() => setCreate({ kind: "project" })}
+        />
         {os.orgs.isLoading ? (
           <Loading />
         ) : os.orgs.isError ? (
@@ -353,7 +369,7 @@ export function BizOsApp({
           </span>
         )}
         <footer className="mt-14 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--bz-line)] pt-5 text-xs text-[var(--bz-faint)]">
-          <span>BizOS · BIIZ par Axium Studios</span>
+          <span>AXIUM OS · HQ / Growth / Studio / Core</span>
           {consoleHref && (
             <a href={consoleHref} className="hover:text-[var(--bz-mute)]">
               Console complète : équipe, finances, rituels, import, export →
@@ -499,6 +515,104 @@ export function BizOsApp({
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * AXIUM's existing capabilities are exposed as four business domains.
+ * This is navigation over the same authenticated views and backend, not a second OS.
+ * Workspace selection and server-side authorization remain unchanged.
+ */
+function AgencyNavigation({
+  live, owner, ready, multiple, inPortfolio, view, organisation, consoleHref,
+  onView, onPortfolio, onDecision, onMission, onProject,
+}: {
+  live: boolean;
+  owner: boolean;
+  ready: boolean;
+  multiple: boolean;
+  inPortfolio: boolean;
+  view: View;
+  organisation?: string;
+  consoleHref?: string;
+  onView: (view: View) => void;
+  onPortfolio: () => void;
+  onDecision: () => void;
+  onMission: () => void;
+  onProject: () => void;
+}) {
+  const actionClass = "rounded-lg border border-[var(--bz-line)] px-2.5 py-1.5 text-xs text-[var(--bz-ink)] transition hover:border-[var(--bz-line-hi)] hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-40";
+  const active = view === "bridge" || view === "flow" ? "HQ" : view === "loukas" ? "Studio" : "Core";
+  const workspaces = [
+    { name: "HQ", title: "Direction générale", icon: <Radar size={17} />, subtitle: "Objectifs, clients, missions, décisions et pilotage" },
+    { name: "Growth", title: "Acquisition & croissance", icon: <Target size={17} />, subtitle: "Campagnes, contenus, prospection, attribution et données" },
+    { name: "Studio", title: "Production logicielle", icon: <Briefcase size={17} />, subtitle: "Projets clients, construction, recette et livraison" },
+    { name: "Core", title: "Infrastructure opérationnelle", icon: <BookOpen size={17} />, subtitle: "Procédures, équipe, agents, accès et administration" },
+  ] as const;
+  const jump = (label: string, target: View, allowed = ready) => (
+    <button type="button" className={actionClass} disabled={!allowed} onClick={() => onView(target)}>
+      {label}
+    </button>
+  );
+  return (
+    <section aria-label="AXIUM OS — espaces métier" className="mb-6 space-y-3">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="bz-eyebrow">AXIUM GROUP · OS 2027</p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">Agence opérationnelle</h1>
+          <p className="mt-1 text-xs text-[var(--bz-mute)]">
+            {inPortfolio ? "Vue portefeuille · sélectionne une activité pour agir." : organisation ? organisation : "Sélectionne ou crée une activité."}
+            {!live && " · Démonstration : aucune donnée de production."}
+          </p>
+        </div>
+        {ready && owner && (
+          <div className="flex flex-wrap gap-2" aria-label="Commandes de direction">
+            <button type="button" className={actionClass} onClick={onDecision}>Acter une décision</button>
+            <button type="button" className={actionClass} onClick={onMission}>Créer une mission</button>
+            <button type="button" className={actionClass} onClick={onProject}>Créer un projet</button>
+          </div>
+        )}
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {workspaces.map((p) => (
+          <article key={p.name} className={"bz-panel min-w-0 p-4 " + (active === p.name && ready ? "ring-1 ring-[var(--bz-line-hi)]" : "")}>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[var(--bz-signal)]">{p.icon}</span>
+              <span className="bz-eyebrow">{p.name}</span>
+            </div>
+            <h2 className="mt-3 text-sm font-semibold">{p.title}</h2>
+            <p className="mt-1 min-h-9 text-xs leading-relaxed text-[var(--bz-mute)]">{p.subtitle}</p>
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {p.name === "HQ" && <>
+                {jump("Cockpit", "bridge")}
+                {jump("Missions", "flow")}
+                {multiple && <button type="button" className={actionClass} onClick={onPortfolio}>Portefeuille</button>}
+                {live && <a className={actionClass} href="/aujourdhui">Aujourd'hui</a>}
+              </>}
+              {p.name === "Growth" && (live ? <>
+                <a className={actionClass} href="/app">Marketing</a>
+                <a className={actionClass} href="/app?v=diffuser&s=ads">Publicité</a>
+                <a className={actionClass} href="/app?v=produire&s=contenus">Contenus</a>
+                <a className={actionClass} href="/sales">CRM / ventes</a>
+                <a className={actionClass} href="/data">Données</a>
+              </> : <span className="text-xs text-[var(--bz-mute)]">Outils connectés dans l'espace authentifié.</span>)}
+              {p.name === "Studio" && <>
+                {jump("Construction", "loukas", ready && owner)}
+                {jump("Projets / missions", "flow")}
+                {ready && owner && <button type="button" className={actionClass} onClick={onProject}>Nouveau projet</button>}
+              </>}
+              {p.name === "Core" && <>
+                {jump("SOP", "procedures")}
+                {jump("Équipe", "crew", ready && owner)}
+                {jump("Agents IA", "agents", ready && owner)}
+                {live && owner && consoleHref && <a className={actionClass} href={consoleHref}>Administration</a>}
+              </>}
+            </div>
+          </article>
+        ))}
+      </div>
+      {live && <p className="text-[11px] text-[var(--bz-faint)]">Les espaces métier réutilisent les outils existants. Les espaces Marketing et Sales conservent leur sélection et leurs permissions propres ; aucune synchronisation nouvelle n'est supposée.</p>}
+    </section>
   );
 }
 
