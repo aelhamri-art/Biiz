@@ -169,11 +169,11 @@ export function BizOsApp({
           <a
             href={backend.mode === "live" ? "/os" : "/os/demo"}
             className="flex shrink-0 items-center gap-2.5 pr-1"
-            aria-label="BizOS"
+            aria-label="AXIUM HQ"
           >
             <Mark />
             <span className="hidden text-[15px] font-semibold tracking-tight sm:inline">
-              AXIUM<span className="text-[var(--bz-signal)]"> OS</span>
+              AXIUM<span className="text-[var(--bz-signal)]"> HQ</span>
             </span>
           </a>
           {orgs.length > 0 && (
@@ -370,7 +370,7 @@ export function BizOsApp({
           </span>
         )}
         <footer className="mt-14 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--bz-line)] pt-5 text-xs text-[var(--bz-faint)]">
-          <span>AXIUM OS · HQ / Growth / Studio / Core</span>
+          <span>AXIUM HQ · Studio / Growth / Core</span>
           {consoleHref && (
             <a href={consoleHref} className="hover:text-[var(--bz-mute)]">
               Console complète : équipe, finances, rituels, import, export →
@@ -559,7 +559,7 @@ export function AgencyNavigation({
     <section aria-label="AXIUM OS — espaces métier" className="mb-6 space-y-3">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="bz-eyebrow">AXIUM GROUP · OS 2027</p>
+          <p className="bz-eyebrow">AXIUM GROUP · 2027</p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">Agence opérationnelle</h1>
           <p className="mt-1 text-xs text-[var(--bz-mute)]">
             {inPortfolio ? "Vue portefeuille · sélectionne une activité pour agir." : organisation ? organisation : "Sélectionne ou crée une activité."}
