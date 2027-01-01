@@ -11,6 +11,7 @@ $P -f drizzle/migrations/0013_biiz_os_core.sql >/dev/null 2>&1 || { echo "0013 f
 $P -f drizzle/migrations/0019_os_agents.sql >/dev/null 2>&1 || { $P -f drizzle/migrations/0019_os_agents.sql; exit 1; }
 $P -f drizzle/migrations/0019_os_agents.sql >/dev/null 2>&1 || { echo "0019 is not re-runnable"; exit 1; }
 for f in drizzle/migrations/0020_os_agents_oauth.sql drizzle/migrations/0020_os_agents_oauth.sql; do $P -f $f >/dev/null 2>&1 || { $P -f $f; exit 1; }; done
+for f in drizzle/migrations/0022_os_daily_reports.sql drizzle/migrations/0022_os_daily_reports.sql; do $P -f $f >/dev/null 2>&1 || { $P -f $f; exit 1; }; done
 $P -f tests/sql/agents_setup.sql >/dev/null || exit 1
 pass=0; fail=0
 OWNER=00000000-0000-0000-0000-00000000000a; OTHER=00000000-0000-0000-0000-00000000000b
@@ -84,6 +85,21 @@ ok "daily report upsert" "$(api "$TOK" upsert_report '{"day":"2026-12-10","title
 ok "daily report updated in place" "$(api "$TOK" upsert_report '{"day":"2026-12-10","title":"Rapport DG","body":"v2"}')" '"body": "v2"'
 ok "one report per day" "$(q "select count(*) from os_reports")" "1"
 ok "owner reads the report" "$(q "$(as_owner $OWNER) select body from os_reports;" | tail -1)" "v2"
+ok "morning report written in its own slot" "$(api "$TOK" upsert_report '{"day":"2026-12-10","kind":"sync_morning","body":"sync fixture"}' "'routine-06'")" '"kind": "sync_morning"'
+ok "closing report written in its own slot" "$(api "$TOK" upsert_report '{"day":"2026-12-10","kind":"dg_close","body":"close fixture"}' "'routine-20'")" '"kind": "dg_close"'
+ok "three daily slots coexist" "$(q "select case when count(*)=3 then 'PASS' else 'FAIL' end from os_reports where org_id='$ORG' and day='2026-12-10'")" "PASS"
+ok "briefing is not overwritten" "$(q "select body from os_reports where org_id='$ORG' and day='2026-12-10' and kind='dg_daily'")" "v2"
+ok "retry same closing key is replayed" "$(api "$TOK" upsert_report '{"day":"2026-12-10","kind":"dg_close","body":"incorrect replay"}' "'routine-20'")" '"replayed": true'
+ok "closing replay keeps original content" "$(q "select body from os_reports where org_id='$ORG' and day='2026-12-10' and kind='dg_close'")" "close fixture"
+ok "new closing key updates only closing" "$(api "$TOK" upsert_report '{"day":"2026-12-10","kind":"dg_close","body":"close revised"}' "'routine-20-v2'")" '"body": "close revised"'
+ok "morning is preserved after closing update" "$(q "select body from os_reports where org_id='$ORG' and day='2026-12-10' and kind='sync_morning'")" "sync fixture"
+ok "unrecognized write kind is rejected" "$(api "$TOK" upsert_report '{"day":"2026-12-10","kind":"invalid","body":"bad"}')" "invalid_report_kind"
+ok "unrecognized read kind is rejected" "$(api "$TOK" list_reports '{"kind":"invalid"}')" "invalid_report_kind"
+REPORTS=$(api "$TOK" list_reports '{"kind":"dg_daily"}')
+ok "readback includes report kind" "$REPORTS" '"kind": "dg_daily"'
+ok "filtered readback excludes other slots" "$( [[ "$REPORTS" == *"dg_close"* || "$REPORTS" == *"sync_morning"* ]] && echo leak || echo clean)" "clean"
+ok "owner of another org cannot read reports" "$(q "$(as_owner $OTHER) select case when count(*)=0 then 'PASS' else 'FAIL' end from os_reports;" | tail -1)" "PASS"
+ok "daily report is attributed to agent" "$(q "select author_id from os_reports where org_id='$ORG' and kind='dg_close'")" "$AGENT_USER"
 ok "team scope off by default" "$(api "$TOK" invite_member '{"email":"x@y.fr","display_name":"X","reason":"embauche"}')" "agent_scope_missing:team"
 ok "unknown action" "$(api "$TOK" drop_everything '{}')" "unknown_action"
 ok "journal readable by agent" "$(api "$TOK" journal '{"limit":5}')" '"action":'
@@ -132,6 +148,7 @@ CODE2=$(q "$(as_owner $OWNER) select public.oauth_approve('$CID','$CB','$CH2','$
 AT2=$(q "set role anon; select public.oauth_token('$CODE2','$VER2','$CID','$CB')->>'access_token';" | tail -1)
 ok "reconnecting revokes the previous connector token" "$(api "$AT" context '{}')" "agent_unauthorized"
 ok "new connector token works" "$(api "$AT2" context '{}')" '"ok": true'
+ok "read-only connector cannot publish a report" "$(api "$AT2" upsert_report '{"kind":"dg_close","body":"not allowed"}')" "agent_scope_missing:reports"
 ok "only one live agent per connector and org" "$(q "select count(*) from os_agents where oauth_client_id='$CID' and revoked_at is null")" "1"
 VER3=$(openssl rand -hex 32); CH3=$(printf %s "$VER3" | openssl dgst -sha256 -binary | openssl base64 -A | tr '+/' '-_' | tr -d '=')
 CODE3=$(q "$(as_owner $OWNER) select public.oauth_approve('$CID','$CB','$CH3','$ORG','{read}','x');" | tail -1)
