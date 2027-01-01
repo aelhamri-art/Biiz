@@ -24,6 +24,8 @@ const reason = {
   description: "Pourquoi : la décision ou l'arbitrage DG qui justifie l'écriture. Journalisé.",
 };
 const priority = { type: "string", enum: ["P0", "P1", "P2"] };
+export const REPORT_KINDS = ["sync_morning", "dg_daily", "dg_close"] as const;
+const reportKind = { type: "string", enum: [...REPORT_KINDS] };
 
 export const AGENT_ACTIONS: AgentAction[] = [
   {
@@ -74,8 +76,8 @@ export const AGENT_ACTIONS: AgentAction[] = [
     write: false,
     scope: "read",
     summary: "Lister les rapports DG",
-    description: "Rapports DG quotidiens, les plus récents d'abord.",
-    params: { limit: { type: "integer", minimum: 1, maximum: 90 } },
+    description: "Rapports DG les plus récents, filtrables par créneau : 06 h synchronisation, 07 h briefing, 20 h clôture.",
+    params: { kind: reportKind, limit: { type: "integer", minimum: 1, maximum: 90 } },
   },
   {
     name: "journal",
@@ -263,10 +265,11 @@ export const AGENT_ACTIONS: AgentAction[] = [
     name: "upsert_report",
     write: true,
     scope: "reports",
-    summary: "Publier le rapport DG du jour",
-    description: "Crée ou remplace le rapport DG quotidien (un par jour). Markdown accepté.",
+    summary: "Publier un rapport quotidien par créneau",
+    description: "Crée ou actualise un seul rapport par organisation, jour et créneau. sync_morning = 06 h, dg_daily = 07 h (défaut historique), dg_close = 20 h. Un créneau ne remplace jamais un autre. Markdown accepté.",
     params: {
       day: date,
+      kind: { ...reportKind, default: "dg_daily" },
       title: { type: "string", maxLength: 200 },
       body: { type: "string", maxLength: 20000 },
     },
@@ -338,6 +341,7 @@ export function mapAgentError(message: string): { status: number; code: string; 
     due_change_needs_confirmation: 409,
     reason_required: 422,
     invalid_args: 422,
+    invalid_report_kind: 422,
     invalid_request_id: 422,
     assignee_not_member: 422,
     assignee_is_agent: 422,
