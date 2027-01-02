@@ -68,6 +68,9 @@ export type MetricValues=Record<string,{value:number|null;unit:string}>;
 export type ActivityInput={source_id:string|null;mandate_id:string|null;kind:ActivityKind;title:string;body:string;evidence_ref:string;period_start:string|null;period_end:string|null;metrics:MetricValues;reason:string;request_key:string};
 export type ProjectActivity=ActivityInput & {id:string;recorded_by:string;recorded_at:string};
 export type ProjectOperationsData={sources:ProjectSource[];activity:ProjectActivity[]};
+export type TrackingInput={source_id:string;campaign_id:string;request_id:string;name:string;destination_url:string;utm_source:string;utm_medium:string;utm_campaign:string;utm_content:string|null};
+export type ProjectTrackingLink=Omit<TrackingInput,"request_id"> & {id:string;code:string;workspace_id:string;source_state:string;clicks:number;lead_events:number;purchase_events:number;created_at:string;archived_at:string|null};
+export type ProjectTrackingData={sources:{id:string;label:string;workspace_id:string;campaigns:{id:string;name:string}[]}[];links:ProjectTrackingLink[];read_at:string};
 export interface Backend {
   mode: "live" | "demo";
   managementOverview?(orgId:string): Promise<ManagementOverview>;
@@ -106,6 +109,9 @@ export interface Backend {
   loadProjectOperations?(orgId:string,projectId:string):Promise<ProjectOperationsData>;
   saveProjectSource?(orgId:string,projectId:string,input:ProjectSourceInput):Promise<void>;
   recordProjectActivity?(orgId:string,projectId:string,input:ActivityInput):Promise<void>;
+  listProjectTracking?(orgId:string,projectId:string):Promise<ProjectTrackingData>;
+  createProjectTracking?(orgId:string,projectId:string,input:TrackingInput):Promise<void>;
+  updateProjectTracking?(orgId:string,projectId:string,linkId:string,input:Omit<TrackingInput,"source_id"|"campaign_id"|"request_id">,reason:string):Promise<void>;
   recordDecision(orgId: string, title: string, rationale: string): Promise<void>;
   triage(item: InboxItem, action: TriageAction): Promise<void>;
   /** Loukas client builds (owner only). Throws "loukas_missing" when the table is not installed. */
@@ -297,6 +303,18 @@ export function liveBackend(client: SupabaseClient, userId: string): Backend {
         _org:orgId,_project:project.id,_revision:project.profile_revision??0,
         _kind:profile.project_kind,_state:profile.project_state,_client:profile.client_label,_config:profile.project_config,_reason:reason,
       });
+      if(error)fail(error);
+    },
+    async listProjectTracking(orgId,projectId){
+      const {data,error}=await client.rpc("os_list_project_tracking",{_org:orgId,_project:projectId});
+      if(error)fail(error);return data as ProjectTrackingData;
+    },
+    async createProjectTracking(orgId,projectId,v){
+      const {error}=await client.rpc("os_create_project_tracking",{_org:orgId,_project:projectId,_source:v.source_id,_campaign_id:v.campaign_id,_request:v.request_id,_name:v.name,_dest:v.destination_url,_src:v.utm_source,_medium:v.utm_medium,_campaign:v.utm_campaign,_content:v.utm_content});
+      if(error)fail(error);
+    },
+    async updateProjectTracking(orgId,projectId,id,v,reason){
+      const {error}=await client.rpc("os_update_project_tracking",{_org:orgId,_project:projectId,_link:id,_name:v.name,_dest:v.destination_url,_src:v.utm_source,_medium:v.utm_medium,_campaign:v.utm_campaign,_content:v.utm_content,_reason:reason});
       if(error)fail(error);
     },
     async listMandates(orgId,projectId) {
