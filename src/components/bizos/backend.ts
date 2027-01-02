@@ -76,6 +76,13 @@ export type ContractInput={company_id:string;reference:string;title:string;state
 export type Contract=ContractInput & {id:string;revision:number;updated_at:string};
 export type FinanceKind="receivable"|"receipt"|"expense"|"commission";
 export type FinanceData={companies:{id:string;name:string}[];contracts:Contract[];receivables:{id:string;contract_id:string;label:string;amount_cents:number;received_cents:number;due_on:string|null;evidence_ref:string;receipts:{id:string;amount_cents:number;received_on:string;reference:string}[]}[];expenses:{id:string;amount_cents:number;incurred_on:string;category:string;label:string;state:string;evidence_ref:string}[];commissions:{id:string;contract_id:string;period_start:string;period_end:string;base_amount_cents:number;rate_bps:number;basis:string;amount_cents:number;evidence_ref:string}[];read_at:string};
+export const STUDIO_FIELDS=[["requirements","Spécifications et fonctionnalités"],["benchmark","Benchmark"],["architecture","Architecture"],["design_system","Design system"],["backlog","Backlog et roadmap"],["environments","Environnements et infrastructures"],["documentation","Documentation et livrables"],["maintenance","Maintenance et restauration"]] as const;
+export const STUDIO_CRITERIA=[["functional","Parcours métier E2E"],["security","Permissions et sécurité"],["migration","Données et migrations"],["deployment","Build, déploiement et accès"],["rollback","Restauration et résilience"],["operations","Documentation et exploitation"]] as const;
+export type StudioInput={kind:BuildKind;brief:string;stage:"cadrage"|"construction"|"recette";studio_data:Record<string,string>;repository_source_id:string|null;mandate_id:string|null;candidate_sha:string|null;live_url:string|null;deployment_ref:string};
+export type StudioDossier=Omit<StudioInput,"stage">&{stage:StudioInput["stage"]|"en_ligne";id:string;studio_revision:number;qualified_at:string|null;qualified_by:string|null;updated_at:string};
+export type StudioCheckInput={request_id:string;criterion:string;status:"PASS"|"FAIL"|"BLOCKED";expected:string;actual:string;evidence_ref:string;observed_at:string};
+export type StudioCheck=StudioCheckInput&{id:number;revision:number;recorded_by:string;recorded_at:string};
+export type StudioData={dossier:StudioDossier|null;checks:StudioCheck[];current_checks:StudioCheck[];read_at:string};
 export interface Backend {
   mode: "live" | "demo";
   managementOverview?(orgId:string): Promise<ManagementOverview>;
@@ -115,6 +122,10 @@ export interface Backend {
   saveProjectSource?(orgId:string,projectId:string,input:ProjectSourceInput):Promise<void>;
   recordProjectActivity?(orgId:string,projectId:string,input:ActivityInput):Promise<void>;
   listProjectFinance?(orgId:string,projectId:string):Promise<FinanceData>;
+  getProjectStudio?(orgId:string,projectId:string):Promise<StudioData>;
+  saveProjectStudio?(orgId:string,projectId:string,revision:number,data:StudioInput,reason:string):Promise<void>;
+  recordStudioCheck?(orgId:string,projectId:string,revision:number,data:StudioCheckInput):Promise<void>;
+  qualifyProjectStudio?(orgId:string,projectId:string,revision:number,reason:string):Promise<void>;
   saveContract?(orgId:string,projectId:string,id:string,revision:number,data:ContractInput,reason:string):Promise<void>;
   recordProjectFinance?(orgId:string,projectId:string,requestId:string,kind:FinanceKind,data:Record<string,string|number|null>):Promise<void>;
   listProjectTracking?(orgId:string,projectId:string):Promise<ProjectTrackingData>;
@@ -389,6 +400,19 @@ export function liveBackend(client: SupabaseClient, userId: string): Backend {
         .eq("org_id", item.org_id)
         .eq("id", item.id);
       if (error) fail(error);
+    },
+    async getProjectStudio(orgId,projectId){
+      const {data,error}=await client.rpc("os_get_project_studio",{_org:orgId,_project:projectId});
+      if(error)fail(error);return data as StudioData;
+    },
+    async saveProjectStudio(orgId,projectId,revision,v,reason){
+      const {error}=await client.rpc("os_save_project_studio",{_org:orgId,_project:projectId,_revision:revision,_kind:v.kind,_brief:v.brief,_stage:v.stage,_data:v.studio_data,_repository:v.repository_source_id,_mandate:v.mandate_id,_sha:v.candidate_sha,_url:v.live_url,_deployment_ref:v.deployment_ref,_reason:reason});if(error)fail(error);
+    },
+    async recordStudioCheck(orgId,projectId,revision,v){
+      const {error}=await client.rpc("os_record_studio_check",{_org:orgId,_project:projectId,_revision:revision,_request:v.request_id,_criterion:v.criterion,_status:v.status,_expected:v.expected,_actual:v.actual,_evidence:v.evidence_ref,_observed:v.observed_at});if(error)fail(error);
+    },
+    async qualifyProjectStudio(orgId,projectId,revision,reason){
+      const {error}=await client.rpc("os_qualify_project_studio",{_org:orgId,_project:projectId,_revision:revision,_reason:reason});if(error)fail(error);
     },
     async listBuilds(orgId) {
       const { data, error } = await client
