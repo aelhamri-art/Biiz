@@ -190,6 +190,13 @@
       "when": 1798881000000,
       "tag": "0026_axium_contract_finance",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1798884600000,
+      "tag": "0027_axium_studio_dossier",
+      "breakpoints": true
     }
   ]
 }
