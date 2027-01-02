@@ -40,7 +40,7 @@ export function ProjectDossier({project,backend,owner}:{project:Project;backend:
    try{await backend.configureProject!(project.org_id,project,readProjectProfile(f),String(f.get("reason")??"").trim());await qc.invalidateQueries({queryKey:["bizos-snapshot",backend.mode+":"+backend.userId]});setEditing(false);}
    catch(err){setError(errorText(err));}finally{setBusy(false);}
   }}><ProjectProfileFields project={project}/><Label text="Motif de la modification"><input name="reason" className="bz-field" required maxLength={2000}/></Label><ErrorLine error={error}/><button type="submit" className="bz-btn bz-btn-primary" disabled={busy}>Enregistrer la configuration</button></form>:
-  <><dl className="grid gap-3 sm:grid-cols-2">{PROJECT_FIELDS.filter(([key])=>p.project_config[key]).map(([key,label])=><div key={key}><dt className="text-xs text-slate-400">{label}</dt><dd className="whitespace-pre-wrap break-words text-sm">{p.project_config[key]}</dd></div>)}</dl>
+  <><details className="rounded-lg border border-white/10 p-3"><summary className="cursor-pointer text-sm">Configuration et engagements</summary><dl className="mt-3 grid gap-3 sm:grid-cols-2">{PROJECT_FIELDS.filter(([key])=>p.project_config[key]).map(([key,label])=><div key={key}><dt className="text-xs text-slate-400">{label}</dt><dd className="whitespace-pre-wrap break-words text-sm">{p.project_config[key]}</dd></div>)}</dl></details>
   <div className="rounded-lg bg-white/[.04] p-3 text-xs text-slate-300"><p>Playbook proposé : {suggested.length?suggested.join(", "):"À déterminer après qualification"}. Proposition uniquement ; aucun lancement automatique.</p>{missing.length>0&&<p className="mt-1">À renseigner : {missing.join(", ")}.</p>}</div></>}
  </section>;
 }
