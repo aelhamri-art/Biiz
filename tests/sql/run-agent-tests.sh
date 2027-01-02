@@ -17,6 +17,8 @@ $P -f drizzle/migrations/0021_os_playbook_runs.sql >/dev/null 2>&1 || { $P -f dr
 $P -f drizzle/migrations/0024_axium_project_operations.sql >/dev/null 2>&1 || { $P -f drizzle/migrations/0024_axium_project_operations.sql; exit 1; }
 # Actual tracked marketing migrations on the same disposable database.
 $P <<'SQL' >/dev/null || exit 1
+-- Hosted Supabase service_role bypasses RLS; reproduce only in this CI container.
+alter role service_role bypassrls;
 create schema storage;
 create table storage.objects(id uuid primary key default gen_random_uuid(),bucket_id text,name text);
 alter table storage.objects enable row level security;
@@ -110,7 +112,7 @@ TSRC=$(q "$(as_owner $OWNER) select public.os_save_project_source('$ORG','$PRJ',
 BAD_SRC=$(q "$(as_owner $OWNER) select public.os_save_project_source('$ORG','$PRJ','axium_workspace','$WS2','Workspace B','verified','fixture:wrong account','Fixture rejection')->>'id';" | tail -1)
 ok "only owned workspace is selectable" "$(q "$(as_owner $OWNER) select public.os_list_project_tracking('$ORG','$PRJ');" | tail -1)" "Workspace A"
 ok "foreign workspace excluded" "$(q "$(as_owner $OWNER) select case when public.os_list_project_tracking('$ORG','$PRJ')::text like '%$WS2%' then 'FAIL' else 'PASS' end;" | tail -1)" "PASS"
-make_link(){ q "$(as_owner $OWNER) select public.os_create_project_tracking('$ORG','$PRJ','$1','$2','$3','Fixture link','$4','google','cpc','fixture','v1');" | tail -1; }
+make_link(){ q "$(as_owner $OWNER) select public.os_create_project_tracking('$ORG','$PRJ','$1','$2','$3','Fixture link','$4','google','cpc','fixture','v1');"; }
 ok "foreign campaign rejected" "$(make_link "$TSRC" "$CAMP2" "$REQ2" "https://example.com/landing")" "campaign_not_found"
 ok "foreign workspace rejected despite declared confirmation" "$(make_link "$BAD_SRC" "$CAMP2" "$REQ2" "https://example.com/landing")" "forbidden"
 ok "unsafe protocol refused in native database creation" "$(make_link "$TSRC" "$CAMP1" "$REQ2" "javascript:alert(1)")" "invalid_destination"
