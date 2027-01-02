@@ -169,6 +169,13 @@
       "when": 1798866660000,
       "tag": "0023_axium_project_profiles",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798867200000,
+      "tag": "0024_axium_project_operations",
+      "breakpoints": true
     }
   ]
 }
