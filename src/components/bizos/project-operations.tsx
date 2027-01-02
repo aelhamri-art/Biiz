@@ -6,6 +6,7 @@ import { Label, ErrorLine,errorText } from "./primitives";
 import { ProjectTracking } from "./project-tracking";
 import { ProjectFinance } from "./project-finance";
 import { ProjectStudio } from "./project-studio";
+import { RunControls } from "./run-controls";
 
 const dateTime=(x:string)=>new Date(x).toLocaleString("fr-FR",{timeZone:"Europe/Paris"});
 const stateLabel:Record<MandateState,string>={ready:"Prêt",running:"Lancé",blocked:"Bloqué",closed:"Clôturé",archived:"Archivé"};
@@ -58,6 +59,7 @@ export function MandatePanel({s,backend,project}:{s:Snapshot;backend:Backend;pro
        {m.state==="ready"&&m.playbook_id&&backend.startMandate&&<button type="button" className="bz-btn bz-btn-primary" disabled={busy} onClick={()=>void execute(async()=>{const r=await backend.startMandate!(s.org.id,m.id);setMessage(r.run.created?String(r.run.missions)+" missions créées.":"Exécution existante retrouvée sans doublon.");})}>Lancer le Playbook</button>}
        {backend.setMandateState&&<button type="button" className={btn} onClick={()=>{setEditing(editing?.id===m.id?null:m);setNextState("blocked");}}>Modifier le statut</button>}
       </div>
+      {m.run_id&&<RunControls orgId={s.org.id} runId={m.run_id} backend={backend}/>}
       {editing?.id===m.id&&<form className="space-y-3 border-t border-white/10 pt-3" onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);void execute(async()=>{await backend.setMandateState!(s.org.id,m.id,nextState,val(f,"reason"),val(f,"evidence"));setEditing(null);setMessage("Statut enregistré.");});}}>
        <Label text="Statut"><select className="bz-field" value={nextState} onChange={e=>setNextState(e.target.value as Exclude<MandateState,"running">)}><option value="ready">Prêt / à reprendre</option><option value="blocked">Bloqué</option><option value="closed">Clôturé</option><option value="archived">Archivé</option></select></Label>
        <Label text="Motif"><input name="reason" className="bz-field" required minLength={3} maxLength={2000}/></Label>{nextState==="closed"&&<Label text="Preuve de clôture"><textarea name="evidence" className="bz-field" required maxLength={4000}/></Label>}
