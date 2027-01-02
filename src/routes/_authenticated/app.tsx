@@ -18,6 +18,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
 import { SOURCES, slugify, randomCode } from "@/lib/utm";
+import { safeTrackingDestination } from "@/lib/tracking-redirect";
 import { AnalysePanel, EquipePanel, InstallPanel, ParcoursPanel, type TLink } from "@/components/tracking/panels";
 import { ContenusPanel } from "@/components/tracking/contenus";
 import { CalendrierPanel } from "@/components/tracking/calendrier";
@@ -347,7 +348,7 @@ function NewLinkForm({ wsId, onCreated }: { wsId: string; onCreated: () => void 
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    try { new URL(dest); } catch { toast.error("URL de destination invalide"); return; }
+    try { safeTrackingDestination(dest); } catch { toast.error("Destination publique HTTP(S) requise, sans identifiants."); return; }
     const { data: u } = await supabase.auth.getUser();
     const { error } = await supabase.from("links").insert({
       workspace_id: wsId, code: randomCode(), name: name.trim(), destination_url: dest.trim(),
@@ -393,7 +394,7 @@ function EditDialog({ link, onClose, onSaved }: { link: TLink | null; onClose: (
   useEffect(() => { if (link) { setName(link.name); setDest(link.destination_url); } }, [link]);
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    try { new URL(dest); } catch { toast.error("URL invalide"); return; }
+    try { safeTrackingDestination(dest); } catch { toast.error("Destination publique HTTP(S) requise, sans identifiants."); return; }
     const { error } = await supabase.from("links").update({ name: name.trim(), destination_url: dest.trim() }).eq("id", link!.id);
     if (error) toast.error(error.message); else { toast.success("Lien mis à jour — le QR reste valable"); onSaved(); }
   }
