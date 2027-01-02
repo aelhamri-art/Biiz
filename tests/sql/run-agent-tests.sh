@@ -179,8 +179,8 @@ ok "agent cannot invoke financial mutation as an API action" "$(api "$TOK" recor
 ok "finance operation is audit attributed to owner" "$(q "select actor_id from public.os_plan_changes where entity='finance_commission'")" "$OWNER"
 
 echo "Native Studio dossier and release qualification"
-STP=54000000-0000-0000-0000-000000000001
-q "$(as_owner $OWNER) insert into public.os_projects(id,org_id,title,outcome,project_kind,project_state,client_label) values ('$STP','$ORG','Fixture Studio Native','Fixture release','studio','active','Fixture');" >/dev/null || exit 1
+STP=$(q "$(as_owner $OWNER) insert into public.os_projects(org_id,title,outcome,project_kind,project_state,client_label) values ('$ORG','Fixture Studio Native','Fixture release','studio','active','Fixture') returning id;" | tail -1)
+[[ "$STP" =~ ^[0-9a-f-]{36}$ ]] || { echo "Studio fixture creation failed: $STP"; exit 1; }
 STSRC=$(q "$(as_owner $OWNER) select public.os_save_project_source('$ORG','$STP','github','fixture/repo','Repository fixture','verified','fixture:repository','Fixture source')->>'id';" | tail -1)
 STPB=$(q "$(as_owner $OWNER) insert into public.os_sops(org_id,title,pole,version,steps) values ('$ORG','PB-01 — Fixture Studio [RC2]','Core',2,'1. TST-003 — Fixture execution → preuve : Proof fixture') returning id;" | tail -1)
 STMAND=$(q "$(as_owner $OWNER) select public.os_create_mandate('$ORG','$STP','FIX-STUDIO-001','Studio mandate','Fixture','Proof','No external action','P1','$STPB')->>'id';" | tail -1)
