@@ -12,6 +12,7 @@ $P -f drizzle/migrations/0019_os_agents.sql >/dev/null 2>&1 || { $P -f drizzle/m
 $P -f drizzle/migrations/0019_os_agents.sql >/dev/null 2>&1 || { echo "0019 is not re-runnable"; exit 1; }
 for f in drizzle/migrations/0020_os_agents_oauth.sql drizzle/migrations/0020_os_agents_oauth.sql; do $P -f $f >/dev/null 2>&1 || { $P -f $f; exit 1; }; done
 for f in drizzle/migrations/0022_os_daily_reports.sql drizzle/migrations/0022_os_daily_reports.sql; do $P -f $f >/dev/null 2>&1 || { $P -f $f; exit 1; }; done
+$P -f drizzle/migrations/0023_axium_project_profiles.sql >/dev/null 2>&1 || { $P -f drizzle/migrations/0023_axium_project_profiles.sql; exit 1; }
 $P -f tests/sql/agents_setup.sql >/dev/null || exit 1
 pass=0; fail=0
 OWNER=00000000-0000-0000-0000-00000000000a; OTHER=00000000-0000-0000-0000-00000000000b
@@ -40,6 +41,18 @@ ok "anon cannot read os_tasks directly" "$(q "set role anon; select count(*) fro
 CTX=$(api "$TOK" context '{}')
 ok "context returns the org" "$CTX" '"name": "Axium"'
 ok "context does not leak the other org" "$( [[ "$CTX" == *"Other project"* ]] && echo leak || echo clean)" "clean"
+
+echo "Project business profile"
+PROFILE=$(q "$(as_owner $OWNER) select public.os_configure_project('$ORG','30000000-0000-0000-0000-000000000001',0,'growth','active','Fixture client','{\"services\":\"SEO\",\"sources\":\"account fixture\"}'::jsonb,'qualification fixture');" | tail -1)
+ok "owner configures existing project" "$PROFILE" '"project_kind": "growth"'
+ok "agent reads actual project configuration" "$(api "$TOK" get_project '{"id":"30000000-0000-0000-0000-000000000001"}')" '"services": "SEO"'
+ok "agent discovers qualified project" "$(api "$TOK" context '{}')" '"project_kind": "growth"'
+ok "agent cannot read other organization project" "$(api "$TOK" get_project '{"id":"30000000-0000-0000-0000-000000000002"}')" "project_not_found"
+ok "stale edit rejected" "$(q "$(as_owner $OWNER) select public.os_configure_project('$ORG','30000000-0000-0000-0000-000000000001',0,'studio','active','Fixture','{}','stale');")" "project_conflict"
+ok "other owner cannot edit project" "$(q "$(as_owner $OTHER) select public.os_configure_project('$ORG','30000000-0000-0000-0000-000000000001',1,'studio','active','Fixture','{}','forbidden');")" "forbidden"
+ok "unknown config keys rejected" "$(q "$(as_owner $OWNER) select public.os_configure_project('$ORG','30000000-0000-0000-0000-000000000001',1,'studio','active','Fixture','{\"unknown\":\"x\"}','invalid');")" "os_project_config_shape"
+ok "profile change journal exists" "$(q "select count(*) from os_plan_changes where entity_id='30000000-0000-0000-0000-000000000001' and reason='qualification fixture'")" "1"
+ok "configured project can be created atomically" "$(q "$(as_owner $OWNER) insert into public.os_projects(org_id,title,outcome,project_kind,project_state,client_label,project_config) values ('$ORG','Fixture Studio','Delivery','studio','active','Client fixture','{\"services\":\"App\"}') returning profile_revision; " | tail -1)" "1"
 
 echo "Missions"
 ok "list missions (open only by default)" "$(api "$TOK" list_missions '{}')" "Finaliser livrable BKS"
@@ -75,7 +88,7 @@ ok "get_mission shows history" "$(api "$TOK" get_mission '{"id":"40000000-0000-0
 
 echo "Plan, decisions, reports"
 ok "update project logs os_plan_changes" "$(api "$TOK" update_project '{"id":"30000000-0000-0000-0000-000000000001","outcome":"Produit en ligne + machine commerciale","reason":"P0 DG"}')" "machine commerciale"
-ok "project change attributed to agent" "$(q "select actor_id from os_plan_changes where entity='project'")" "$AGENT_USER"
+ok "project change attributed to agent" "$(q "select actor_id from os_plan_changes where entity='project' and reason='P0 DG'")" "$AGENT_USER"
 ok "update goal via os_replan_goal, due protected" "$(api "$TOK" update_goal '{"id":"20000000-0000-0000-0000-000000000001","due_on":"2027-12-31","reason":"x de test"}')" "due_change_needs_confirmation"
 ok "update goal metric" "$(api "$TOK" update_goal '{"id":"20000000-0000-0000-0000-000000000001","metric":"CA 2027 ≥ 500 k€","reason":"chiffrer"}')" "500 k€"
 ok "create SOP" "$(api "$TOK" create_sop '{"title":"Lancement produit","pole":"Delivery","steps":"Recette\nMise en ligne","reason":"SOP"}')" '"version": 1'
