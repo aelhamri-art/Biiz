@@ -79,6 +79,8 @@ export function CalendrierPanel({ wsId }: { wsId: string }) {
     return Object.entries(items).filter(([d]) => d >= today).sort(([a], [b]) => a.localeCompare(b)).slice(0, 8);
   }, [items]);
 
+  if (events.isError || contents.isError) return <div role="alert" className="space-y-2"><p>Impossible de charger le calendrier complet. Aucune conclusion ne peut être tirée.</p><Button variant="outline" onClick={() => { void events.refetch(); void contents.refetch(); }}>Réessayer</Button></div>;
+  if (events.isPending || contents.isPending) return <p>Chargement du calendrier…</p>;
   return (
     <div className="space-y-4">
       <div className="biiz-calendar-toolbar flex flex-wrap items-center justify-between gap-3">

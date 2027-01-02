@@ -87,7 +87,7 @@ export function LoukasStudio({
   });
   const [selected, setSelected] = useState<string | null>(null);
   const [composing, setComposing] = useState(false);
-  const list = builds.data ?? [];
+  const list = (builds.data ?? []).filter(b=>!b.native_mode);
   const current = list.find((b) => b.id === selected) ?? (composing ? undefined : list[0]);
   const reload = async () => {
     await qc.invalidateQueries({ queryKey: key });

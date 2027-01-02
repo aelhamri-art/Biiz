@@ -11,7 +11,27 @@ export type Goal = {
   due_on: string | null;
   created_at: string;
 };
-export type Project = {
+export const PROJECT_KINDS = ["unclassified","growth","studio","hybrid","internal"] as const;
+export const PROJECT_STATES = ["unreviewed","active","paused","archived"] as const;
+export type ProjectKind = typeof PROJECT_KINDS[number];
+export type ProjectState = typeof PROJECT_STATES[number];
+export const PROJECT_FIELDS = [["contract_ref","Référence du contrat"],["services","Prestations"],["commitments","Engagements et livrables"],["objectives","Objectifs et indicateurs"],["budget","Budget et devise"],["channels","Canaux"],["tools","Outils / dépôts / hébergements"],["sources","Sources déclarées (IDs, URLs)"],["responsible","Responsables"],["permissions","Autorisations métier"],["strategy","Stratégie / brief"]] as const;
+export type ProjectConfig = Partial<Record<typeof PROJECT_FIELDS[number][0], string>>;
+export type ProjectProfile = { project_kind: ProjectKind; project_state: ProjectState; client_label: string; project_config: ProjectConfig };
+export const PROJECT_KIND_LABEL: Record<ProjectKind,string> = {unclassified:"À qualifier",growth:"Growth",studio:"Studio",hybrid:"Growth + Studio",internal:"Interne"};
+export const PROJECT_STATE_LABEL: Record<ProjectState,string> = {unreviewed:"À vérifier",active:"Actif",paused:"En pause",archived:"Archivé"};
+export function projectProfile(p: Partial<ProjectProfile>): ProjectProfile {
+ return {project_kind:p.project_kind??"unclassified",project_state:p.project_state??"unreviewed",client_label:p.client_label??"",project_config:p.project_config??{}};
+}
+export function projectPlaybooks(kind:ProjectKind): string[] {
+ return kind==="growth"?["PB-02"]:kind==="studio"?["PB-01"]:kind==="hybrid"?["PB-03"]:[];
+}
+export function projectInDomain(p:Partial<ProjectProfile>,domain:"bridge"|"growth"|"studio"):boolean {
+ const v=projectProfile(p); if(domain==="bridge")return true;
+ return v.project_kind===domain||v.project_kind==="hybrid";
+}
+
+export type Project = Partial<ProjectProfile> & {
   id: string;
   org_id: string;
   title: string;
@@ -19,6 +39,8 @@ export type Project = {
   goal_id: string | null;
   due_on: string | null;
   created_at: string;
+  profile_revision?: number;
+  configured_at?: string | null;
 };
 export type Sop = {
   id: string;

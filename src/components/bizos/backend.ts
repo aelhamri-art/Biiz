@@ -19,6 +19,7 @@ import {
   type Member,
   type Org,
   type Project,
+  type ProjectProfile,
   type Snapshot,
   type Sop,
   type Win,
@@ -47,9 +48,48 @@ export type ManagementOverview = {
   receipts: {receivable_id:string;amount_cents:number;received_on:string}[];
   marketing: {id:string;name:string}[];
 };
+export type DailyReport = {
+  id: string;
+  day: string;
+  kind: string;
+  title: string;
+  body: string;
+  author_id: string;
+  updated_at: string;
+};
+export type MandateState="ready"|"running"|"blocked"|"closed"|"archived";
+export type MandateInput={project_id:string|null;code:string;title:string;scope:string;expected:string;authorization_notes:string;priority:Priority;playbook_id:string|null};
+export type Mandate=MandateInput & {id:string;org_id:string;state:MandateState;run_id:string|null;closure_evidence:string;created_by:string;created_at:string;updated_at:string};
+export type ProjectSourceState="declared"|"verified"|"revoked";
+export type ProjectSourceInput={provider:string;external_account_id:string;label:string;state:ProjectSourceState;verification_ref:string;reason:string};
+export type ProjectSource=Omit<ProjectSourceInput,"reason"> & {id:string;project_id:string;verified_at:string|null;updated_at:string};
+export type ActivityKind="analysis"|"performance"|"recommendation"|"action"|"deliverable"|"evidence"|"incident";
+export type MetricValues=Record<string,{value:number|null;unit:string}>;
+export type ActivityInput={source_id:string|null;mandate_id:string|null;kind:ActivityKind;title:string;body:string;evidence_ref:string;period_start:string|null;period_end:string|null;metrics:MetricValues;reason:string;request_key:string};
+export type ProjectActivity=ActivityInput & {id:string;recorded_by:string;recorded_at:string};
+export type ProjectOperationsData={sources:ProjectSource[];activity:ProjectActivity[]};
+export type TrackingInput={source_id:string;campaign_id:string;request_id:string;name:string;destination_url:string;utm_source:string;utm_medium:string;utm_campaign:string;utm_content:string|null};
+export type ProjectTrackingLink=Omit<TrackingInput,"request_id"> & {id:string;code:string;workspace_id:string;source_state:string;clicks:number;lead_events:number;purchase_events:number;created_at:string;archived_at:string|null};
+export type ProjectTrackingData={sources:{id:string;label:string;workspace_id:string;campaigns:{id:string;name:string}[]}[];links:ProjectTrackingLink[];read_at:string};
+export type ContractState="draft"|"signed"|"active"|"ended"|"archived";
+export type ContractInput={company_id:string;reference:string;title:string;state:ContractState;signed_on:string|null;starts_on:string|null;ends_on:string|null;currency:"EUR";fixed_fee_cents:number|null;recurring_fee_cents:number|null;recurrence_months:number|null;commission_bps:number|null;commission_basis:string;payment_terms:string;commitments:string;evidence_ref:string};
+export type Contract=ContractInput & {id:string;revision:number;updated_at:string};
+export type FinanceKind="receivable"|"receipt"|"expense"|"commission";
+export type FinanceData={companies:{id:string;name:string}[];contracts:Contract[];receivables:{id:string;contract_id:string;label:string;amount_cents:number;received_cents:number;due_on:string|null;evidence_ref:string;receipts:{id:string;amount_cents:number;received_on:string;reference:string}[]}[];expenses:{id:string;amount_cents:number;incurred_on:string;category:string;label:string;state:string;evidence_ref:string}[];commissions:{id:string;contract_id:string;period_start:string;period_end:string;base_amount_cents:number;rate_bps:number;basis:string;amount_cents:number;evidence_ref:string}[];read_at:string};
+export const STUDIO_FIELDS=[["requirements","Spécifications et fonctionnalités"],["benchmark","Benchmark"],["architecture","Architecture"],["design_system","Design system"],["backlog","Backlog et roadmap"],["environments","Environnements et infrastructures"],["documentation","Documentation et livrables"],["maintenance","Maintenance et restauration"]] as const;
+export const STUDIO_CRITERIA=[["functional","Parcours métier E2E"],["security","Permissions et sécurité"],["migration","Données et migrations"],["deployment","Build, déploiement et accès"],["rollback","Restauration et résilience"],["operations","Documentation et exploitation"]] as const;
+export type StudioInput={kind:BuildKind;brief:string;stage:"cadrage"|"construction"|"recette";studio_data:Record<string,string>;repository_source_id:string|null;mandate_id:string|null;candidate_sha:string|null;live_url:string|null;deployment_ref:string};
+export type StudioDossier=Omit<StudioInput,"stage">&{stage:StudioInput["stage"]|"en_ligne";id:string;studio_revision:number;qualified_at:string|null;qualified_by:string|null;updated_at:string};
+export type StudioCheckInput={request_id:string;criterion:string;status:"PASS"|"FAIL"|"BLOCKED";expected:string;actual:string;evidence_ref:string;observed_at:string};
+export type StudioCheck=StudioCheckInput&{id:number;revision:number;recorded_by:string;recorded_at:string};
+export type StudioData={dossier:StudioDossier|null;checks:StudioCheck[];current_checks:StudioCheck[];read_at:string};
+export type RunReview={id:number;ordinal:number;outcome:"PASS"|"FAIL"|"BLOCKED";operations:string;result:string;evidence_ref:string;anomalies:string;corrections:string;cost_cents:number|null;recorded_at:string};
+export type RunReviewInput=Omit<RunReview,"id"|"recorded_at">&{request_id:string};
+export type RunData={run:{id:string;mandate:string;control_state:"active"|"paused";playbook_snapshot:Sop|null};steps:{ordinal:number;task:Mission;sop_snapshot:Sop|null;executor_kind:"human"|"agent"|"automation";executor_agent_id:string|null;review:RunReview|null}[];reviews:RunReview[]};
 export interface Backend {
   mode: "live" | "demo";
   managementOverview?(orgId:string): Promise<ManagementOverview>;
+  listDailyReports?(orgId: string, day: string): Promise<DailyReport[]>;
   userId: string;
   listOrgs(): Promise<Org[]>;
   load(org: Org): Promise<Snapshot>;
@@ -74,7 +114,30 @@ export interface Backend {
     outcome: string,
     goal_id: string | null,
     due_on: string | null,
+    profile?: ProjectProfile,
   ): Promise<void>;
+  configureProject?(orgId:string, project:Project, profile:ProjectProfile, reason:string): Promise<void>;
+  listMandates?(orgId:string,projectId?:string):Promise<Mandate[]>;
+  createMandate?(orgId:string,input:MandateInput):Promise<void>;
+  startMandate?(orgId:string,id:string):Promise<{run:{run_id:string;created:boolean;missions:number}}>;
+  setMandateState?(orgId:string,id:string,state:Exclude<MandateState,"running">,reason:string,evidence:string):Promise<void>;
+  loadProjectOperations?(orgId:string,projectId:string):Promise<ProjectOperationsData>;
+  saveProjectSource?(orgId:string,projectId:string,input:ProjectSourceInput):Promise<void>;
+  recordProjectActivity?(orgId:string,projectId:string,input:ActivityInput):Promise<void>;
+  listProjectFinance?(orgId:string,projectId:string):Promise<FinanceData>;
+  getProjectStudio?(orgId:string,projectId:string):Promise<StudioData>;
+  getPlaybookRun?(orgId:string,runId:string):Promise<RunData>;
+  setRunState?(orgId:string,runId:string,state:"active"|"paused",reason:string):Promise<void>;
+  assignRunExecutor?(orgId:string,runId:string,ordinal:number,kind:"human"|"agent"|"automation",agentId:string|null,reason:string):Promise<void>;
+  recordSopReview?(orgId:string,runId:string,v:RunReviewInput):Promise<void>;
+  saveProjectStudio?(orgId:string,projectId:string,revision:number,data:StudioInput,reason:string):Promise<void>;
+  recordStudioCheck?(orgId:string,projectId:string,revision:number,data:StudioCheckInput):Promise<void>;
+  qualifyProjectStudio?(orgId:string,projectId:string,revision:number,reason:string):Promise<void>;
+  saveContract?(orgId:string,projectId:string,id:string,revision:number,data:ContractInput,reason:string):Promise<void>;
+  recordProjectFinance?(orgId:string,projectId:string,requestId:string,kind:FinanceKind,data:Record<string,string|number|null>):Promise<void>;
+  listProjectTracking?(orgId:string,projectId:string):Promise<ProjectTrackingData>;
+  createProjectTracking?(orgId:string,projectId:string,input:TrackingInput):Promise<void>;
+  updateProjectTracking?(orgId:string,projectId:string,linkId:string,input:Omit<TrackingInput,"source_id"|"campaign_id"|"request_id">,reason:string):Promise<void>;
   recordDecision(orgId: string, title: string, rationale: string): Promise<void>;
   triage(item: InboxItem, action: TriageAction): Promise<void>;
   /** Loukas client builds (owner only). Throws "loukas_missing" when the table is not installed. */
@@ -166,6 +229,14 @@ export function liveBackend(client: SupabaseClient, userId: string): Backend {
   return {
     mode: "live",
     userId,
+    async listDailyReports(orgId, day) {
+      const { data, error } = await client.from("os_reports")
+        .select("id,day,kind,title,body,author_id,updated_at")
+        .eq("org_id", orgId).eq("day", day)
+        .order("updated_at", { ascending: false });
+      if (error) fail(error);
+      return (data ?? []) as DailyReport[];
+    },
     async managementOverview(orgId) {
       const org = await client.from("os_orgs").select("id").eq("id",orgId).eq("owner_id",userId).maybeSingle();
       if(org.error) fail(org.error);
@@ -204,7 +275,10 @@ export function liveBackend(client: SupabaseClient, userId: string): Backend {
           r.ready,
         ]),
       );
-      for (const t of tasks) t.dependency_ready = ready.get(t.id) ?? false;
+      const execution=await client.rpc("os_run_task_context",{_org:id});
+      if(execution.error&&!["PGRST202","42883"].includes(execution.error.code??""))fail(execution.error);
+      const contexts=new Map(((execution.data??[]) as {task_id:string;control_state:"active"|"paused";sop_snapshot:Sop|null}[]).map(x=>[x.task_id,x]));
+      for (const t of tasks){t.dependency_ready=ready.get(t.id)??false;const x=contexts.get(t.id);if(x){t.run_control_state=x.control_state;t.execution_sop_snapshot=x.sop_snapshot;}}
       let wins: Win[];
       if (owner) {
         const audit = await rows<{ task_id: string; new_status: string; created_at: string }>(
@@ -251,8 +325,73 @@ export function liveBackend(client: SupabaseClient, userId: string): Backend {
     createMission: (orgId, input) => insert("os_tasks", { org_id: orgId, ...input }),
     createGoal: (orgId, title, metric, due_on) =>
       insert("os_goals", { org_id: orgId, title, metric, due_on }),
-    createProject: (orgId, title, outcome, goal_id, due_on) =>
-      insert("os_projects", { org_id: orgId, title, outcome, goal_id, due_on }),
+    createProject: (orgId, title, outcome, goal_id, due_on, profile) =>
+      insert("os_projects", { org_id: orgId, title, outcome, goal_id, due_on, ...(profile??{}) }),
+    async configureProject(orgId, project, profile, reason) {
+      const {error}=await client.rpc("os_configure_project",{
+        _org:orgId,_project:project.id,_revision:project.profile_revision??0,
+        _kind:profile.project_kind,_state:profile.project_state,_client:profile.client_label,_config:profile.project_config,_reason:reason,
+      });
+      if(error)fail(error);
+    },
+    async listProjectFinance(orgId,projectId){
+      const {data,error}=await client.rpc("os_list_project_finance",{_org:orgId,_project:projectId});
+      if(error)fail(error);return data as FinanceData;
+    },
+    async saveContract(orgId,projectId,id,revision,data,reason){
+      const {error}=await client.rpc("os_save_contract",{_org:orgId,_project:projectId,_id:id,_revision:revision,_data:data,_reason:reason});if(error)fail(error);
+    },
+    async recordProjectFinance(orgId,projectId,requestId,kind,data){
+      const {error}=await client.rpc("os_record_project_finance",{_org:orgId,_project:projectId,_request:requestId,_kind:kind,_data:data});if(error)fail(error);
+    },
+    async listProjectTracking(orgId,projectId){
+      const {data,error}=await client.rpc("os_list_project_tracking",{_org:orgId,_project:projectId});
+      if(error)fail(error);return data as ProjectTrackingData;
+    },
+    async createProjectTracking(orgId,projectId,v){
+      const {error}=await client.rpc("os_create_project_tracking",{_org:orgId,_project:projectId,_source:v.source_id,_campaign_id:v.campaign_id,_request:v.request_id,_name:v.name,_dest:v.destination_url,_src:v.utm_source,_medium:v.utm_medium,_campaign:v.utm_campaign,_content:v.utm_content});
+      if(error)fail(error);
+    },
+    async updateProjectTracking(orgId,projectId,id,v,reason){
+      const {error}=await client.rpc("os_update_project_tracking",{_org:orgId,_project:projectId,_link:id,_name:v.name,_dest:v.destination_url,_src:v.utm_source,_medium:v.utm_medium,_campaign:v.utm_campaign,_content:v.utm_content,_reason:reason});
+      if(error)fail(error);
+    },
+    async listMandates(orgId,projectId) {
+      let q=client.from("os_mandates").select("*").eq("org_id",orgId);
+      if(projectId)q=q.eq("project_id",projectId);
+      const {data,error}=await q.order("updated_at",{ascending:false}).limit(200);
+      if(error)fail(error);return (data??[]) as Mandate[];
+    },
+    async createMandate(orgId,m){
+      const {error}=await client.rpc("os_create_mandate",{_org:orgId,_project:m.project_id,_code:m.code,_title:m.title,_scope:m.scope,_expected:m.expected,_authorization:m.authorization_notes,_priority:m.priority,_playbook:m.playbook_id});
+      if(error)fail(error);
+    },
+    async startMandate(orgId,id){
+      const {data,error}=await client.rpc("os_start_mandate",{_org:orgId,_id:id});
+      if(error)fail(error);
+      if(!data?.run?.run_id||!Number.isInteger(data.run.missions))throw Error("Réponse de lancement invalide ; vérifier le mandat avant relance.");
+      return data as {run:{run_id:string;created:boolean;missions:number}};
+    },
+    async setMandateState(orgId,id,state,reason,evidence){
+      const {error}=await client.rpc("os_set_mandate_state",{_org:orgId,_id:id,_state:state,_reason:reason,_evidence:evidence});
+      if(error)fail(error);
+    },
+    async loadProjectOperations(orgId,projectId){
+      const [sources,activity]=await Promise.all([
+        client.from("os_project_sources").select("*").eq("org_id",orgId).eq("project_id",projectId).order("provider").order("external_account_id"),
+        client.from("os_project_activity").select("*").eq("org_id",orgId).eq("project_id",projectId).order("recorded_at",{ascending:false}).limit(200),
+      ]);
+      if(sources.error)fail(sources.error);if(activity.error)fail(activity.error);
+      return {sources:(sources.data??[]) as ProjectSource[],activity:(activity.data??[]) as ProjectActivity[]};
+    },
+    async saveProjectSource(orgId,projectId,v){
+      const {error}=await client.rpc("os_save_project_source",{_org:orgId,_project:projectId,_provider:v.provider,_account:v.external_account_id,_label:v.label,_state:v.state,_verification:v.verification_ref,_reason:v.reason});
+      if(error)fail(error);
+    },
+    async recordProjectActivity(orgId,projectId,v){
+      const {error}=await client.rpc("os_record_project_activity",{_org:orgId,_project:projectId,_source:v.source_id,_mandate:v.mandate_id,_kind:v.kind,_title:v.title,_body:v.body,_evidence:v.evidence_ref,_start:v.period_start,_end:v.period_end,_metrics:v.metrics,_reason:v.reason,_request:v.request_key});
+      if(error)fail(error);
+    },
     recordDecision: (orgId, title, rationale) =>
       insert("os_decisions", { org_id: orgId, title, rationale }),
     async triage(item, action) {
@@ -271,6 +410,23 @@ export function liveBackend(client: SupabaseClient, userId: string): Backend {
         .eq("org_id", item.org_id)
         .eq("id", item.id);
       if (error) fail(error);
+    },
+    async getPlaybookRun(orgId,runId){const {data,error}=await client.rpc("os_get_playbook_run",{_org:orgId,_run:runId});if(error)fail(error);return data as RunData;},
+    async setRunState(orgId,runId,state,reason){const {error}=await client.rpc("os_set_run_state",{_org:orgId,_run:runId,_state:state,_reason:reason});if(error)fail(error);},
+    async assignRunExecutor(orgId,runId,ordinal,kind,agentId,reason){const {error}=await client.rpc("os_assign_run_executor",{_org:orgId,_run:runId,_ordinal:ordinal,_kind:kind,_agent:agentId,_reason:reason});if(error)fail(error);},
+    async recordSopReview(orgId,runId,v){const {error}=await client.rpc("os_record_sop_review",{_org:orgId,_run:runId,_ordinal:v.ordinal,_request:v.request_id,_outcome:v.outcome,_operations:v.operations,_result:v.result,_evidence:v.evidence_ref,_anomalies:v.anomalies,_corrections:v.corrections,_cost:v.cost_cents});if(error)fail(error);},
+    async getProjectStudio(orgId,projectId){
+      const {data,error}=await client.rpc("os_get_project_studio",{_org:orgId,_project:projectId});
+      if(error)fail(error);return data as StudioData;
+    },
+    async saveProjectStudio(orgId,projectId,revision,v,reason){
+      const {error}=await client.rpc("os_save_project_studio",{_org:orgId,_project:projectId,_revision:revision,_kind:v.kind,_brief:v.brief,_stage:v.stage,_data:v.studio_data,_repository:v.repository_source_id,_mandate:v.mandate_id,_sha:v.candidate_sha,_url:v.live_url,_deployment_ref:v.deployment_ref,_reason:reason});if(error)fail(error);
+    },
+    async recordStudioCheck(orgId,projectId,revision,v){
+      const {error}=await client.rpc("os_record_studio_check",{_org:orgId,_project:projectId,_revision:revision,_request:v.request_id,_criterion:v.criterion,_status:v.status,_expected:v.expected,_actual:v.actual,_evidence:v.evidence_ref,_observed:v.observed_at});if(error)fail(error);
+    },
+    async qualifyProjectStudio(orgId,projectId,revision,reason){
+      const {error}=await client.rpc("os_qualify_project_studio",{_org:orgId,_project:projectId,_revision:revision,_reason:reason});if(error)fail(error);
     },
     async listBuilds(orgId) {
       const { data, error } = await client
@@ -874,7 +1030,7 @@ export function demoBackend(): Backend {
         created_at: new Date().toISOString(),
       });
     },
-    async createProject(orgId, title, outcome, goal_id, due_on) {
+    async createProject(orgId, title, outcome, goal_id, due_on, profile) {
       await wait();
       projects.unshift({
         id: uid("p"),
@@ -883,6 +1039,7 @@ export function demoBackend(): Backend {
         outcome,
         goal_id,
         due_on,
+        ...(profile??{}),
         created_at: new Date().toISOString(),
       });
     },

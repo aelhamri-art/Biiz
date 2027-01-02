@@ -14,6 +14,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { toast } from "sonner";
 import { CHANNELS, FORMATS, NATURES, aggregate, channelLabel, channelMode, eur, labelOf, parseCalendarCsv } from "@/lib/marketing";
 import { randomCode, slugify } from "@/lib/utm";
+import { safeTrackingDestination } from "@/lib/tracking-redirect";
 import { aggregateInput, num, type Content, type MarketingData } from "@/components/marketing/use-marketing";
 import { AdForm } from "@/components/marketing/ads";
 
@@ -31,7 +32,7 @@ const typeLabel = (t: string) => TYPES.find(([k]) => k === t)?.[1] ?? t;
 const statusLabel = (s: string) => STATUSES.find(([k]) => k === s)?.[1] ?? s;
 const fmtDate = (d: string | null) => (d ? format(new Date(d), "d MMM", { locale: fr }) : "");
 
-export function ContenusPanel({ wsId, m }: { wsId: string; m: MarketingData }) {
+export function ContenusPanel({ wsId, m, showLegacyMetrics = true }: { wsId: string; m: MarketingData; showLegacyMetrics?: boolean }) {
   const [filter, setFilter] = useState<string>("tous");
   const [campaign, setCampaign] = useState<string>("toutes");
   const [view, setView] = useState<"kanban" | "liste">("kanban");
@@ -128,7 +129,7 @@ export function ContenusPanel({ wsId, m }: { wsId: string; m: MarketingData }) {
           </table>
         </div>
       )}
-      <ContentDialog wsId={wsId} m={m} id={openId} onClose={() => setOpenId(null)} />
+      <ContentDialog wsId={wsId} m={m} showLegacyMetrics={showLegacyMetrics} id={openId} onClose={() => setOpenId(null)} />
     </div>
   );
 }
@@ -220,18 +221,18 @@ function NewContentForm({ wsId, m, onCreated }: { wsId: string; m: MarketingData
   );
 }
 
-function ContentDialog({ wsId, m, id, onClose }: { wsId: string; m: MarketingData; id: string | null; onClose: () => void }) {
+function ContentDialog({ wsId, m, id, onClose, showLegacyMetrics }: { wsId: string; m: MarketingData; id: string | null; onClose: () => void; showLegacyMetrics: boolean }) {
   const content = m.contents.data?.find((c) => c.id === id) ?? null;
   return (
     <Dialog open={!!content} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
-        {content && <ContentDetail key={content.id} wsId={wsId} m={m} c={content} />}
+        {content && <ContentDetail key={content.id} wsId={wsId} m={m} c={content} showLegacyMetrics={showLegacyMetrics} />}
       </DialogContent>
     </Dialog>
   );
 }
 
-function ContentDetail({ wsId, m, c }: { wsId: string; m: MarketingData; c: Content }) {
+function ContentDetail({ wsId, m, c, showLegacyMetrics }: { wsId: string; m: MarketingData; c: Content; showLegacyMetrics: boolean }) {
   const s = (v: string | null) => v ?? "";
   const [f, setF] = useState({
     title: c.title, body: s(c.body), status: c.status, campaign_id: c.campaign_id ?? NONE, format: c.format ?? NONE, nature: c.nature ?? NONE,
@@ -267,7 +268,7 @@ function ContentDetail({ wsId, m, c }: { wsId: string; m: MarketingData; c: Cont
   return (
     <>
       <DialogHeader><DialogTitle>{c.title}</DialogTitle></DialogHeader>
-      <p className="text-xs text-muted-foreground">{c.source_id ? <span className="mr-1 rounded bg-primary/10 px-1.5 py-0.5 font-mono font-medium text-primary">{c.source_id}</span> : null}{typeLabel(c.type)} · {statusLabel(c.status)} · CA attribué {eur(r?.revenue ?? 0)} · {r?.conversions ?? 0} conversion(s) · {r?.clicks ?? 0} clic(s)</p>
+      <p className="text-xs text-muted-foreground">{c.source_id ? <span className="mr-1 rounded bg-primary/10 px-1.5 py-0.5 font-mono font-medium text-primary">{c.source_id}</span> : null}{typeLabel(c.type)} · {statusLabel(c.status)}{showLegacyMetrics && <> · CA attribué {eur(r?.revenue ?? 0)} · {r?.conversions ?? 0} conversion(s) · {r?.clicks ?? 0} clic(s)</>}</p>
       {c.pre_publish_check && <div className="rounded-md border border-chart-4/40 bg-chart-4/10 p-3 text-sm"><p className="text-xs font-semibold uppercase text-muted-foreground">Avant publication</p><p className="mt-1">{c.pre_publish_check}</p></div>}
       <div className="grid gap-3 md:grid-cols-6">
         <div className="space-y-1.5 md:col-span-4"><Label>Titre / concept</Label><Input value={f.title} onChange={set("title")} /></div>
@@ -297,12 +298,12 @@ function ContentDetail({ wsId, m, c }: { wsId: string; m: MarketingData; c: Cont
         {c.file_path && <Button variant="outline" onClick={openFile}>Ouvrir le fichier ({c.file_name})</Button>}
         <Button onClick={save}>Enregistrer</Button>
       </div>
-      <Distributions wsId={wsId} m={m} c={c} />
+      <Distributions wsId={wsId} m={m} c={c} showLegacyMetrics={showLegacyMetrics} />
     </>
   );
 }
 
-function Distributions({ wsId, m, c }: { wsId: string; m: MarketingData; c: Content }) {
+function Distributions({ wsId, m, c, showLegacyMetrics }: { wsId: string; m: MarketingData; c: Content; showLegacyMetrics: boolean }) {
   const dists = (m.dists.data ?? []).filter((d) => d.content_id === c.id);
   const [channel, setChannel] = useState<string>("instagram");
   const [dest, setDest] = useState("");
@@ -314,7 +315,7 @@ function Distributions({ wsId, m, c }: { wsId: string; m: MarketingData; c: Cont
     const { data: u } = await supabase.auth.getUser();
     let link_id: string | null = null;
     if (dest.trim()) {
-      try { new URL(dest.trim()); } catch { toast.error("URL de destination invalide"); return; }
+      try { safeTrackingDestination(dest); } catch { toast.error("Destination publique HTTP(S) requise, sans identifiants."); return; }
       const mode = channelMode(channel);
       const { data, error } = await supabase.from("links").insert({
         workspace_id: wsId, code: randomCode(), name: `${c.title} · ${channelLabel(channel)}`.slice(0, 160), destination_url: dest.trim(),
@@ -359,11 +360,11 @@ function Distributions({ wsId, m, c }: { wsId: string; m: MarketingData; c: Cont
                     <SelectTrigger className="h-8 w-28" aria-label="Statut de la diffusion"><SelectValue /></SelectTrigger>
                     <SelectContent><SelectItem value="prevu">Prévu</SelectItem><SelectItem value="publie">Publié</SelectItem><SelectItem value="termine">Terminé</SelectItem></SelectContent>
                   </Select>
-                  {paid && <Button size="sm" variant="outline" onClick={() => setAdFor(adFor === d.id ? null : d.id)}><Megaphone />Chiffres Ads</Button>}
+                  {showLegacyMetrics && paid && <Button size="sm" variant="outline" onClick={() => setAdFor(adFor === d.id ? null : d.id)}><Megaphone />Chiffres Ads</Button>}
                   <Button size="icon" variant="ghost" className="text-destructive" aria-label="Retirer la diffusion" onClick={() => remove(d.id)}><Trash2 /></Button>
                 </div>
               </div>
-              {!paid && (
+              {showLegacyMetrics && !paid && (
                 <div className="mt-2 grid grid-cols-4 gap-2 sm:grid-cols-8">
                   {(["reach", "impressions", "likes", "comments", "shares", "saves", "profile_visits", "clicks"] as const).map((k) => (
                     <label key={k} className="text-[11px] text-muted-foreground">
@@ -373,12 +374,12 @@ function Distributions({ wsId, m, c }: { wsId: string; m: MarketingData; c: Cont
                   ))}
                 </div>
               )}
-              {paid && adFor === d.id && (
+              {showLegacyMetrics && paid && adFor === d.id && (
                 <div className="mt-2 rounded-md bg-muted/50 p-3">
                   <AdForm wsId={wsId} m={m} preset={{ content_id: c.id, distribution_id: d.id, campaign_id: c.campaign_id, platform: d.channel === "google_ads" ? "google" : "meta" }} onSaved={() => { m.reload("ad_performance"); setAdFor(null); }} />
                 </div>
               )}
-              {paid && (m.ads.data ?? []).filter((a) => a.distribution_id === d.id).map((a) => <p key={a.id} className="mt-1 text-xs text-muted-foreground">{a.name} · {eur(Number(a.spend))} dépensés · {a.conversions} conv. · CA {eur(Number(a.revenue))}</p>)}
+              {showLegacyMetrics && paid && (m.ads.data ?? []).filter((a) => a.distribution_id === d.id).map((a) => <p key={a.id} className="mt-1 text-xs text-muted-foreground">{a.name} · {eur(Number(a.spend))} dépensés · {a.conversions} conv. · CA {eur(Number(a.revenue))}</p>)}
             </li>
           );
         })}

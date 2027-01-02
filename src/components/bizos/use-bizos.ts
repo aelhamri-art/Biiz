@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Backend, MissionInput, TriageAction } from "./backend";
-import type { InboxItem } from "@/lib/bizos";
+import type { InboxItem, ProjectProfile } from "@/lib/bizos";
 import type { Mission, MissionStatus } from "@/lib/os";
 
 export const PORTFOLIO = "__portfolio__";
@@ -65,8 +65,8 @@ export function useBizOs(backend: Backend) {
         backend.createGoal(orgId(), title, metric, due),
       ),
       createProject: run(
-        (title: string, outcome: string, goal: string | null, due: string | null) =>
-          backend.createProject(orgId(), title, outcome, goal, due),
+        (title: string, outcome: string, goal: string | null, due: string | null, profile?: ProjectProfile) =>
+          backend.createProject(orgId(), title, outcome, goal, due, profile),
       ),
       recordDecision: run((title: string, rationale: string) =>
         backend.recordDecision(orgId(), title, rationale),

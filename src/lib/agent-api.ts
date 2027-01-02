@@ -24,6 +24,8 @@ const reason = {
   description: "Pourquoi : la décision ou l'arbitrage DG qui justifie l'écriture. Journalisé.",
 };
 const priority = { type: "string", enum: ["P0", "P1", "P2"] };
+export const REPORT_KINDS = ["sync_morning", "dg_daily", "dg_close"] as const;
+const reportKind = { type: "string", enum: [...REPORT_KINDS] };
 
 export const AGENT_ACTIONS: AgentAction[] = [
   {
@@ -35,6 +37,16 @@ export const AGENT_ACTIONS: AgentAction[] = [
       "Commence toujours par là. Renvoie l'agent, l'organisation, la date du jour (Paris), les personnes assignables, objectifs, projets, procédures et compteurs de missions.",
     params: {},
   },
+  {
+    name: "get_project",write:false,scope:"read",summary:"Lire le dossier métier d’un projet",description:"Lit la configuration déclarée, le statut, le client et la révision du projet de l’organisation. Les sources déclarées ne sont pas des connexions vérifiées.",params:{id:uuid},required:["id"],
+  },
+  {name:"get_sop",write:false,scope:"read",summary:"Lire une procédure officielle",description:"Lit le texte et la version de la SOP de l’organisation, sans déclarer sa qualification.",params:{id:uuid},required:["id"]},
+  {name:"list_mandates",write:false,scope:"read",summary:"Découvrir les mandats",description:"Liste les ordres enregistrés par la direction. Les autorisations sont déclaratives et ne remplacent pas les permissions techniques.",params:{project_id:uuid,include_closed:{type:"boolean"},limit:{type:"integer",minimum:1,maximum:200}}},
+  {name:"get_playbook_run",write:false,scope:"read",summary:"Lire une exécution de Playbook",description:"Lit les versions figées, les états, l’affectation des exécutants, les preuves et les qualifications consignées. La pause arrête les transitions natives, pas les actions externes déjà engagées.",params:{id:uuid},required:["id"]},
+  {name:"get_project_studio",write:false,scope:"read",summary:"Lire le dossier de production Studio",description:"Lit le candidat, les attestations de recette et leurs preuves ; ne vérifie pas automatiquement le dépôt ou le déploiement.",params:{id:uuid},required:["id"]},
+  {name:"get_project_finance",write:false,scope:"read",summary:"Lire contrats et registre financier d’un projet",description:"Lecture seule des contrats et écritures rattachées, en EUR, avec références de preuve. Ne déclenche aucun paiement, facture, signature ou écriture financière.",params:{id:uuid},required:["id"]},
+  {name:"get_project_operations",write:false,scope:"read",summary:"Lire les sources, mandats et résultats d’un projet",description:"Retourne les associations confirmées ou déclarées, les mandats et les preuves récentes. Une association confirmée ne prouve pas une connexion API active.",params:{id:uuid,limit:{type:"integer",minimum:1,maximum:200}},required:["id"]},
+  {name:"record_project_activity",write:true,scope:"reports",summary:"Enregistrer une analyse, performance ou preuve",description:"Ajoute un résultat observé à un dossier, sans modifier une campagne ni déclarer sa validation. Une performance exige une source confirmée, une période et des métriques explicites ; null = indisponible. Clé de requête unique obligatoire.",params:{project_id:uuid,source_id:uuid,mandate_id:uuid,kind:{type:"string",enum:["analysis","performance","recommendation","action","deliverable","evidence","incident"]},title:{type:"string",maxLength:200},body:{type:"string",maxLength:10000},evidence_ref:{type:"string",maxLength:4000},period_start:date,period_end:date,metrics:{type:"object",additionalProperties:{type:"object",properties:{value:{type:["number","null"]},unit:{type:"string"}},required:["value","unit"],additionalProperties:false}},reason},required:["project_id","kind","title","body","evidence_ref","reason"]},
   {
     name: "list_missions",
     write: false,
@@ -74,8 +86,8 @@ export const AGENT_ACTIONS: AgentAction[] = [
     write: false,
     scope: "read",
     summary: "Lister les rapports DG",
-    description: "Rapports DG quotidiens, les plus récents d'abord.",
-    params: { limit: { type: "integer", minimum: 1, maximum: 90 } },
+    description: "Rapports DG les plus récents, filtrables par créneau : 06 h synchronisation, 07 h briefing, 20 h clôture.",
+    params: { kind: reportKind, limit: { type: "integer", minimum: 1, maximum: 90 } },
   },
   {
     name: "journal",
@@ -263,10 +275,11 @@ export const AGENT_ACTIONS: AgentAction[] = [
     name: "upsert_report",
     write: true,
     scope: "reports",
-    summary: "Publier le rapport DG du jour",
-    description: "Crée ou remplace le rapport DG quotidien (un par jour). Markdown accepté.",
+    summary: "Publier un rapport quotidien par créneau",
+    description: "Crée ou actualise un seul rapport par organisation, jour et créneau. sync_morning = 06 h, dg_daily = 07 h (défaut historique), dg_close = 20 h. Un créneau ne remplace jamais un autre. Markdown accepté.",
     params: {
       day: date,
+      kind: { ...reportKind, default: "dg_daily" },
       title: { type: "string", maxLength: 200 },
       body: { type: "string", maxLength: 20000 },
     },
@@ -332,12 +345,21 @@ export function mapAgentError(message: string): { status: number; code: string; 
     agent_rate_limited: 429,
     mission_not_found: 404,
     project_not_found: 404,
+    mandate_not_found: 404,
+    sop_not_found: 404,
+    source_not_found: 404,
+    source_unverified: 422,
+    invalid_metrics: 422,
+    mandate_conflict: 409,
+    mandate_incomplete: 409,
+    evidence_required: 422,
     goal_not_found: 404,
     unknown_action: 404,
     mission_closed: 409,
     due_change_needs_confirmation: 409,
     reason_required: 422,
     invalid_args: 422,
+    invalid_report_kind: 422,
     invalid_request_id: 422,
     assignee_not_member: 422,
     assignee_is_agent: 422,

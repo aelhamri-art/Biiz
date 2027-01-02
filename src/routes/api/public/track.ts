@@ -24,15 +24,17 @@ export const Route = createFileRoute("/api/public/track")({
         if (!ALLOWED.includes(body.name)) return new Response("bad event", { status: 400, headers: cors });
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const codes = [body.last, body.first].filter(Boolean) as string[];
-        const { data: links } = await supabaseAdmin.from("links").select("id, code, workspace_id").in("code", codes);
+        const { data: links, error: lookupError } = await supabaseAdmin.from("links").select("id, code, workspace_id").in("code", codes);
+        if (lookupError) { console.error("[AXIUM tracking] event lookup failed"); return new Response("unavailable", { status: 503, headers: cors }); }
         const last = links?.find((l) => l.code === body.last);
         if (!last) return new Response("unknown", { status: 404, headers: cors });
         const first = links?.find((l) => l.code === body.first && l.workspace_id === last.workspace_id) ?? last;
-        await supabaseAdmin.from("events").insert({
+        const { error: writeError } = await supabaseAdmin.from("events").insert({
           workspace_id: last.workspace_id, link_id: last.id, first_link_id: first.id,
           visitor_id: body.vid ?? null, session_id: body.sid ?? null, name: body.name,
           page: body.page ?? null, props: body.props ?? null,
         });
+        if (writeError) { console.error("[AXIUM tracking] event write failed"); return new Response("unavailable", { status: 503, headers: cors }); }
         return new Response("ok", { headers: cors });
       },
     },

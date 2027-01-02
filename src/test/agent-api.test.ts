@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   AGENT_ACTIONS,
+  REPORT_KINDS,
   bearerToken,
   callAgentGateway,
   findAction,
@@ -26,6 +27,12 @@ describe("agent api registry", () => {
     expect(new Set(names).size).toBe(names.length);
     expect(names).toContain("update_mission");
     expect(findAction("drop_table")).toBeUndefined();
+  });
+  it("keeps daily report slots separate and the legacy default", () => {
+    expect(REPORT_KINDS).toEqual(["sync_morning","dg_daily","dg_close"]);
+    expect(findAction("upsert_report")?.params.kind).toEqual({ type: "string", enum: [...REPORT_KINDS], default: "dg_daily" });
+    expect(findAction("list_reports")?.params.kind).toEqual({ type: "string", enum: [...REPORT_KINDS] });
+    expect(mapAgentError("invalid_report_kind").status).toBe(422);
   });
   it("parses bearer tokens strictly", () => {
     expect(bearerToken(`Bearer ${TOKEN}`)).toBe(TOKEN);
