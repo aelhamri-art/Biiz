@@ -183,6 +183,13 @@
       "when": 1798879200000,
       "tag": "0025_axium_project_tracking",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798881000000,
+      "tag": "0026_axium_contract_finance",
+      "breakpoints": true
     }
   ]
 }
