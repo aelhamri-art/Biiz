@@ -107,11 +107,11 @@ function MissionBody({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const today = localDate();
-  const sop = s.sops.find((x) => x.id === m.sop_id);
+  const sop = m.execution_sop_snapshot ?? s.sops.find((x) => x.id === m.sop_id);
   const steps = sop ? sopSteps(sop.steps) : [];
   const why = missionWhy(m, s.projects, s.goals);
   const active = m.status === "todo" || m.status === "doing" || m.status === "blocked";
-  const ready = !m.depends_on || m.dependency_ready === true;
+  const ready = m.run_control_state!=="paused" && (!m.depends_on || m.dependency_ready === true);
   const prereq = m.depends_on ? s.tasks.find((t) => t.id === m.depends_on) : undefined;
   const stepsOk = checked.length === steps.length;
   const late =
@@ -164,6 +164,7 @@ function MissionBody({
         </div>
       )}
 
+      {m.run_control_state==="paused"&&<p role="alert" className="text-sm text-amber-300">Exécution suspendue par la direction. Les transitions et la checklist sont bloquées.</p>}
       {/* Stage rail */}
       <div>
         <div className="flex items-center gap-1.5">
