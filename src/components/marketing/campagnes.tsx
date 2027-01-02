@@ -23,7 +23,7 @@ export function KpiStrip({ r }: { r?: Row | undefined }) {
   );
 }
 
-export function CampagnesPanel({ wsId, m }: { wsId: string; m: MarketingData }) {
+export function CampagnesPanel({ wsId, m, showLegacyMetrics = true }: { wsId: string; m: MarketingData; showLegacyMetrics?: boolean }) {
   const [open, setOpen] = useState<Campaign | null>(null);
   const agg = useMemo(() => aggregate(aggregateInput(m)), [m.links.data, m.contents.data, m.dists.data, m.clicks.data, m.conversions.data, m.ads.data]);
   const list = m.campaigns.data ?? [];
@@ -44,13 +44,13 @@ export function CampagnesPanel({ wsId, m }: { wsId: string; m: MarketingData }) 
                 </div>
                 <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{c.objective || "Objectif à préciser"}</p>
                 <p className="mt-3 text-xs text-muted-foreground">{nContents} contenu{nContents > 1 ? "s" : ""} · {c.start_date ?? "?"} → {c.end_date ?? "?"} · budget {eur(c.budget === null ? null : Number(c.budget))}</p>
-                <p className="mt-1 text-xs tabular-nums">CA {eur(r?.revenue ?? 0)} · dépense {eur(r?.spend ?? 0)} · ROAS {ratio(adMetrics(r ?? { spend: 0, impressions: 0, clicks: 0, conversions: 0, revenue: 0 }).roas)}</p>
+                {showLegacyMetrics && <p className="mt-1 text-xs tabular-nums">CA {eur(r?.revenue ?? 0)} · dépense {eur(r?.spend ?? 0)} · ROAS {ratio(adMetrics(r ?? { spend: 0, impressions: 0, clicks: 0, conversions: 0, revenue: 0 }).roas)}</p>}
               </button>
             </li>
           );
         })}
       </ul>
-      <CampaignSheet wsId={wsId} c={open} m={m} agg={agg} onClose={() => setOpen(null)} />
+      <CampaignSheet wsId={wsId} c={open} m={m} agg={agg} showLegacyMetrics={showLegacyMetrics} onClose={() => setOpen(null)} />
     </div>
   );
 }
@@ -100,7 +100,7 @@ function CampaignForm({ wsId, initial, onSaved }: { wsId: string; initial?: Camp
   );
 }
 
-function CampaignSheet({ wsId, c, m, agg, onClose }: { wsId: string; c: Campaign | null; m: MarketingData; agg: ReturnType<typeof aggregate>; onClose: () => void }) {
+function CampaignSheet({ wsId, c, m, agg, onClose, showLegacyMetrics }: { wsId: string; c: Campaign | null; m: MarketingData; agg: ReturnType<typeof aggregate>; onClose: () => void; showLegacyMetrics: boolean }) {
   if (!c) return null;
   const contents = (m.contents.data ?? []).filter((x) => x.campaign_id === c.id);
   const ids = new Set(contents.map((x) => x.id));
@@ -110,20 +110,20 @@ function CampaignSheet({ wsId, c, m, agg, onClose }: { wsId: string; c: Campaign
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
         <DialogHeader><DialogTitle>{c.name}</DialogTitle></DialogHeader>
-        <KpiStrip r={agg.byCampaign.get(c.id)} />
+        {showLegacyMetrics && <KpiStrip r={agg.byCampaign.get(c.id)} />}
         <CampaignForm key={c.id} wsId={wsId} initial={c} onSaved={() => m.reload("campaigns")} />
         <section><h3 className="text-sm font-semibold">Contenus ({contents.length})</h3>
           <ul className="mt-2 divide-y rounded-md border text-sm">
-            {contents.map((x) => { const r = agg.byContent.get(x.id); return <li key={x.id} className="flex flex-wrap justify-between gap-2 px-3 py-2"><span>{x.title}</span><span className="text-xs tabular-nums text-muted-foreground">CA {eur(r?.revenue ?? 0)} · {r?.conversions ?? 0} conv.</span></li>; })}
+            {contents.map((x) => { const r = agg.byContent.get(x.id); return <li key={x.id} className="flex flex-wrap justify-between gap-2 px-3 py-2"><span>{x.title}</span>{showLegacyMetrics && <span className="text-xs tabular-nums text-muted-foreground">CA {eur(r?.revenue ?? 0)} · {r?.conversions ?? 0} conv.</span>}</li>; })}
             {contents.length === 0 && <li className="px-3 py-4 text-muted-foreground">Rattachez des contenus depuis l'onglet Contenus.</li>}
           </ul>
         </section>
         <section><h3 className="text-sm font-semibold">Diffusions ({dists.length})</h3>
           <p className="mt-1 text-sm text-muted-foreground">{dists.map((d) => channelLabel(d.channel)).join(" · ") || "Aucune diffusion."}</p>
         </section>
-        <section><h3 className="text-sm font-semibold">Ads ({ads.length})</h3>
+        {showLegacyMetrics && <section><h3 className="text-sm font-semibold">Ads ({ads.length})</h3>
           <ul className="mt-2 space-y-1 text-sm">{ads.map((a) => { const x = adMetrics({ ...a, spend: Number(a.spend), revenue: Number(a.revenue) }); return <li key={a.id} className="flex flex-wrap justify-between gap-2"><span>{a.platform === "meta" ? "Meta" : "Google"} · {a.name}</span><span className="tabular-nums text-muted-foreground">{eur(Number(a.spend))} · CPA {eur(x.cpa)} · ROAS {ratio(x.roas)}</span></li>; })}</ul>
-        </section>
+        </section>}
       </DialogContent>
     </Dialog>
   );
