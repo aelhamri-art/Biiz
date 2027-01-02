@@ -13,6 +13,8 @@ $P -f drizzle/migrations/0019_os_agents.sql >/dev/null 2>&1 || { echo "0019 is n
 for f in drizzle/migrations/0020_os_agents_oauth.sql drizzle/migrations/0020_os_agents_oauth.sql; do $P -f $f >/dev/null 2>&1 || { $P -f $f; exit 1; }; done
 for f in drizzle/migrations/0022_os_daily_reports.sql drizzle/migrations/0022_os_daily_reports.sql; do $P -f $f >/dev/null 2>&1 || { $P -f $f; exit 1; }; done
 $P -f drizzle/migrations/0023_axium_project_profiles.sql >/dev/null 2>&1 || { $P -f drizzle/migrations/0023_axium_project_profiles.sql; exit 1; }
+$P -f drizzle/migrations/0021_os_playbook_runs.sql >/dev/null 2>&1 || { $P -f drizzle/migrations/0021_os_playbook_runs.sql; exit 1; }
+$P -f drizzle/migrations/0024_axium_project_operations.sql >/dev/null 2>&1 || { $P -f drizzle/migrations/0024_axium_project_operations.sql; exit 1; }
 $P -f tests/sql/agents_setup.sql >/dev/null || exit 1
 pass=0; fail=0
 OWNER=00000000-0000-0000-0000-00000000000a; OTHER=00000000-0000-0000-0000-00000000000b
@@ -53,6 +55,36 @@ ok "other owner cannot edit project" "$(q "$(as_owner $OTHER) select public.os_c
 ok "unknown config keys rejected" "$(q "$(as_owner $OWNER) select public.os_configure_project('$ORG','30000000-0000-0000-0000-000000000001',1,'studio','active','Fixture','{\"unknown\":\"x\"}','invalid');")" "os_project_config_shape"
 ok "profile change journal exists" "$(q "select count(*) from os_plan_changes where entity_id='30000000-0000-0000-0000-000000000001' and reason='qualification fixture'")" "1"
 ok "configured project can be created atomically" "$(q "$(as_owner $OWNER) insert into public.os_projects(org_id,title,outcome,project_kind,project_state,client_label,project_config) values ('$ORG','Fixture Studio','Delivery','studio','active','Client fixture','{\"services\":\"App\"}') returning profile_revision; " | tail -1)" "1"
+
+echo "Mandates and project results"
+PRJ=30000000-0000-0000-0000-000000000001
+SOP=$(q "$(as_owner $OWNER) insert into public.os_sops(org_id,title,pole,version,steps) values ('$ORG','TST-003 — Fixture execution','Studio',3,'Verify evidence') returning id;" | tail -1)
+PB=$(q "$(as_owner $OWNER) insert into public.os_sops(org_id,title,pole,version,steps) values ('$ORG','PB-10 — Fixture [RC2]','Core',2,'1. TST-003 — Fixture execution → preuve : Proof fixture') returning id;" | tail -1)
+ok "agent reads SOP steps" "$(api "$TOK" get_sop '{"id":"'$SOP'"}')" "Verify evidence"
+MANDATE=$(q "$(as_owner $OWNER) select public.os_create_mandate('$ORG','$PRJ','FIXTURE-001','Fixture mandate','Isolated test','Proof fixture','No external spend','P1','$PB')->>'id';" | tail -1)
+ok "mandate visible to connected agent" "$(api "$TOK" list_mandates '{}')" "FIXTURE-001"
+RUN=$(q "$(as_owner $OWNER) select public.os_start_mandate('$ORG','$MANDATE');" | tail -1)
+ok "real playbook launch" "$RUN" '"missions": 1'
+ok "mandate launch retry is idempotent" "$(q "$(as_owner $OWNER) select public.os_start_mandate('$ORG','$MANDATE');" | tail -1)" '"created": false'
+ok "mandate cannot close with unvalidated steps" "$(q "$(as_owner $OWNER) select public.os_set_mandate_state('$ORG','$MANDATE','closed','Closure test','proof');")" "mandate_incomplete"
+ok "other owner cannot start mandate" "$(q "$(as_owner $OTHER) select public.os_start_mandate('$ORG','$MANDATE');")" "forbidden"
+SOURCE=$(q "$(as_owner $OWNER) select public.os_save_project_source('$ORG','$PRJ','google_ads','fixture-account','Fixture ads','declared','','Register fixture')->>'id';" | tail -1)
+METRIC='{"project_id":"'$PRJ'","source_id":"'$SOURCE'","mandate_id":"'$MANDATE'","kind":"performance","title":"Fixture campaign","body":"Isolated read","evidence_ref":"fixture:query","period_start":"2026-12-10","period_end":"2026-12-10","metrics":{"clicks":{"value":3,"unit":"count"},"revenue":{"value":null,"unit":"EUR"}},"reason":"Test fixture"}'
+ok "unconfirmed source refuses performance" "$(api "$TOK" record_project_activity "$METRIC" "'perf-1'")" "source_unverified"
+ok "source confirmation requires evidence" "$(q "$(as_owner $OWNER) select public.os_save_project_source('$ORG','$PRJ','google_ads','fixture-account','Fixture ads','verified','','Verify fixture');")" "evidence_required"
+ok "owner confirms exact source" "$(q "$(as_owner $OWNER) select public.os_save_project_source('$ORG','$PRJ','google_ads','fixture-account','Fixture ads','verified','fixture:account proof','Verify fixture');" | tail -1)" '"state": "verified"'
+ok "performance requires request key" "$(api "$TOK" record_project_activity "$METRIC")" "invalid_request_id"
+ok "agent records performance" "$(api "$TOK" record_project_activity "$METRIC" "'perf-1'")" '"value": 3'
+ok "missing revenue stays null" "$(api "$TOK" get_project_operations '{"id":"'$PRJ'"}')" '"value": null'
+ok "performance retry has no duplicate" "$(api "$TOK" record_project_activity "$METRIC" "'perf-1'")" '"replayed": true'
+ok "one performance stored" "$(q "select count(*) from os_project_activity where project_id='$PRJ'")" "1"
+ok "performance attributed to agent" "$(q "select recorded_by from os_project_activity where project_id='$PRJ'")" "$AGENT_USER"
+ok "owner reads the native result" "$(q "$(as_owner $OWNER) select title from os_project_activity where project_id='$PRJ';" | tail -1)" "Fixture campaign"
+ok "other organization cannot see results" "$(q "$(as_owner $OTHER) select count(*) from os_project_activity;" | tail -1)" "0"
+ok "cross-organization project operations refused" "$(api "$TOK" get_project_operations '{"id":"30000000-0000-0000-0000-000000000002"}')" "project_not_found"
+ok "cross-organization performance refused" "$(api "$TOK" record_project_activity '{"project_id":"30000000-0000-0000-0000-000000000002","kind":"analysis","title":"x","body":"x","evidence_ref":"fixture","reason":"Test fixture"}' "'bad-perf'")" "project_not_found"
+ok "revoked source cannot accept new results" "$(q "$(as_owner $OWNER) select public.os_save_project_source('$ORG','$PRJ','google_ads','fixture-account','Fixture ads','revoked','fixture:revoked','Revoke fixture');" | tail -1)" '"state": "revoked"'
+ok "revoked source rejected" "$(api "$TOK" record_project_activity "$METRIC" "'perf-2'")" "source_not_found"
 
 echo "Missions"
 ok "list missions (open only by default)" "$(api "$TOK" list_missions '{}')" "Finaliser livrable BKS"
@@ -161,6 +193,7 @@ CODE2=$(q "$(as_owner $OWNER) select public.oauth_approve('$CID','$CB','$CH2','$
 AT2=$(q "set role anon; select public.oauth_token('$CODE2','$VER2','$CID','$CB')->>'access_token';" | tail -1)
 ok "reconnecting revokes the previous connector token" "$(api "$AT" context '{}')" "agent_unauthorized"
 ok "new connector token works" "$(api "$AT2" context '{}')" '"ok": true'
+ok "read-only connector cannot record performance" "$(api "$AT2" record_project_activity '{}' "'read-only-test'")" "agent_scope_missing:reports"
 ok "read-only connector cannot publish a report" "$(api "$AT2" upsert_report '{"kind":"dg_close","body":"not allowed"}')" "agent_scope_missing:reports"
 ok "only one live agent per connector and org" "$(q "select count(*) from os_agents where oauth_client_id='$CID' and revoked_at is null")" "1"
 VER3=$(openssl rand -hex 32); CH3=$(printf %s "$VER3" | openssl dgst -sha256 -binary | openssl base64 -A | tr '+/' '-_' | tr -d '=')
