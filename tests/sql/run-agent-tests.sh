@@ -25,7 +25,7 @@ alter table storage.objects enable row level security;
 create function storage.foldername(name text) returns text[] language sql immutable as $$ select string_to_array(name,'/') $$;
 create function auth.jwt() returns jsonb language sql stable as $$ select coalesce(nullif(current_setting('request.jwt.claims',true),'')::jsonb,'{}'::jsonb) $$;
 SQL
-for f in drizzle/migrations/0000_migration.sql drizzle/migrations/0001_team_events_archive.sql drizzle/migrations/0002_create_contents.sql drizzle/migrations/0010_marketing_v1_1_campaigns.sql drizzle/migrations/0025_axium_project_tracking.sql; do
+for f in drizzle/migrations/0000_migration.sql drizzle/migrations/0001_team_events_archive.sql drizzle/migrations/0002_create_contents.sql drizzle/migrations/0010_marketing_v1_1_campaigns.sql drizzle/migrations/0017_biiz_companies.sql drizzle/migrations/0025_axium_project_tracking.sql drizzle/migrations/0026_axium_contract_finance.sql; do
   $P -f "$f" >/dev/null 2>&1 || { $P -f "$f"; exit 1; }
 done
 $P -f tests/sql/agents_setup.sql >/dev/null || exit 1
@@ -135,6 +135,43 @@ ok "historical click preserved" "$(q "select count(*) from public.clicks where l
 ok "linked tracking history cannot be deleted by legacy UI" "$(q "$(as_owner $OWNER) delete from public.links where id='$LINK_ID';")" "foreign key constraint"
 ok "source revocation prevents new native links" "$(q "$(as_owner $OWNER) select public.os_save_project_source('$ORG','$PRJ','axium_workspace','$WS1','Workspace A','revoked','fixture:revoked','Fixture revocation');" | tail -1)" '"state": "revoked"'
 ok "revoked source cannot create tracking" "$(make_link "$TSRC" "$CAMP1" "$REQ2" "https://example.com/new")" "source_unverified"
+
+echo "Structured contract and finance"
+COMPANY=$(q "$(as_owner $OWNER) select public.biiz_create_company('Fixture enterprise',array[]::text[]);" | tail -1)
+FOREIGN_COMPANY=$(q "$(as_owner $OTHER) select public.biiz_create_company('Other enterprise',array[]::text[]);" | tail -1)
+CONTRACT=61000000-0000-0000-0000-000000000001
+DRAFT=61000000-0000-0000-0000-000000000002
+CONTRACT_JSON='{"company_id":"'$COMPANY'","reference":"FIX-CONTRACT","title":"Fixture contract","state":"signed","signed_on":"2026-12-10","currency":"EUR","fixed_fee_cents":190000,"recurring_fee_cents":4500,"recurrence_months":1,"commission_bps":500,"commission_basis":"Net fixture basis","commitments":"Fixture deliverable","evidence_ref":"fixture:signature"}'
+save_contract(){ q "$(as_owner $OWNER) select public.os_save_contract('$ORG','$PRJ','$1',$2,'$3'::jsonb,'Fixture reason');"; }
+ok "foreign company cannot be associated" "$(save_contract "$DRAFT" 0 "${CONTRACT_JSON/$COMPANY/$FOREIGN_COMPANY}")" "company_not_authorized"
+ok "signature evidence is required" "$(save_contract "$DRAFT" 0 "${CONTRACT_JSON/fixture:signature/}")" "check constraint"
+ok "structured signed contract stored" "$(save_contract "$CONTRACT" 0 "$CONTRACT_JSON")" '"commission_bps": 500'
+ok "another owner cannot read finance" "$(q "$(as_owner $OTHER) select public.os_list_project_finance('$ORG','$PRJ');")" "forbidden"
+ok "raw contracts table is not directly readable" "$(q "$(as_owner $OWNER) select count(*) from public.os_contracts;")" "permission denied"
+ok "stale contract update rejected" "$(save_contract "$CONTRACT" 0 "$CONTRACT_JSON")" "contract_conflict"
+ok "contract revision updated" "$(save_contract "$CONTRACT" 1 "$CONTRACT_JSON")" '"revision": 2'
+finance(){ q "$(as_owner $OWNER) select public.os_record_project_finance('$ORG','$PRJ','$1','$2','$3'::jsonb);"; }
+FREQ1=62000000-0000-0000-0000-000000000001
+FREQ2=62000000-0000-0000-0000-000000000002
+FREQ3=62000000-0000-0000-0000-000000000003
+FREQ4=62000000-0000-0000-0000-000000000004
+FREQ5=62000000-0000-0000-0000-000000000005
+RECEIVABLE_JSON='{"contract_id":"'$CONTRACT'","label":"Fixture installment","amount_cents":100000,"due_on":"2026-12-31","evidence_ref":"fixture:installment"}'
+ok "contract receivable written to existing ledger" "$(finance "$FREQ1" receivable "$RECEIVABLE_JSON")" '"amount_cents": 100000'
+RECEIVABLE=$(q "select receivable_id from public.os_contract_receivables where contract_id='$CONTRACT'")
+ok "finance retry returns same record" "$(finance "$FREQ1" receivable "$RECEIVABLE_JSON")" "$RECEIVABLE"
+ok "no duplicate receivable" "$(q "select count(*) from public.os_contract_receivables where contract_id='$CONTRACT'")" "1"
+ok "idempotency key cannot silently change amount" "$(finance "$FREQ1" receivable "${RECEIVABLE_JSON/100000/90000}")" "invalid_request_id"
+RECEIPT_JSON='{"receivable_id":"'$RECEIVABLE'","amount_cents":25000,"received_on":"2026-12-11","evidence_ref":"fixture:receipt"}'
+ok "receipt uses the existing receipt ledger" "$(finance "$FREQ2" receipt "$RECEIPT_JSON")" '"amount_cents": 25000'
+ok "existing trigger prevents overpayment" "$(finance "$FREQ3" receipt "${RECEIPT_JSON/25000/90000}")" "amount exceeds outstanding balance"
+ok "record verified expense" "$(finance "$FREQ3" expense '{"amount_cents":10000,"incurred_on":"2026-12-11","category":"fixture","label":"Fixture expense","state":"verified","evidence_ref":"fixture:expense"}')" '"state": "verified"'
+COMM_JSON='{"contract_id":"'$CONTRACT'","amount_cents":1000000,"period_start":"2026-12-01","period_end":"2026-12-31","evidence_ref":"fixture:base"}'
+ok "exact commission calculated at contract rate" "$(finance "$FREQ4" commission "$COMM_JSON")" '"amount_cents": 50000'
+ok "same commission period and evidence cannot be duplicated" "$(finance "$FREQ5" commission "$COMM_JSON")" "unique constraint"
+ok "commission does not automatically create a receivable" "$(q "select count(*) from public.os_contract_receivables where contract_id='$CONTRACT'")" "1"
+ok "native finance readback uses existing receipt amount" "$(q "$(as_owner $OWNER) select public.os_list_project_finance('$ORG','$PRJ');" | tail -1)" '"received_cents": 25000'
+ok "finance operation is audit attributed to owner" "$(q "select actor_id from public.os_plan_changes where entity='finance_commission'")" "$OWNER"
 
 echo "Missions"
 ok "list missions (open only by default)" "$(api "$TOK" list_missions '{}')" "Finaliser livrable BKS"
