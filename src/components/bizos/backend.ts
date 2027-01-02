@@ -71,6 +71,11 @@ export type ProjectOperationsData={sources:ProjectSource[];activity:ProjectActiv
 export type TrackingInput={source_id:string;campaign_id:string;request_id:string;name:string;destination_url:string;utm_source:string;utm_medium:string;utm_campaign:string;utm_content:string|null};
 export type ProjectTrackingLink=Omit<TrackingInput,"request_id"> & {id:string;code:string;workspace_id:string;source_state:string;clicks:number;lead_events:number;purchase_events:number;created_at:string;archived_at:string|null};
 export type ProjectTrackingData={sources:{id:string;label:string;workspace_id:string;campaigns:{id:string;name:string}[]}[];links:ProjectTrackingLink[];read_at:string};
+export type ContractState="draft"|"signed"|"active"|"ended"|"archived";
+export type ContractInput={company_id:string;reference:string;title:string;state:ContractState;signed_on:string|null;starts_on:string|null;ends_on:string|null;currency:"EUR";fixed_fee_cents:number|null;recurring_fee_cents:number|null;recurrence_months:number|null;commission_bps:number|null;commission_basis:string;payment_terms:string;commitments:string;evidence_ref:string};
+export type Contract=ContractInput & {id:string;revision:number;updated_at:string};
+export type FinanceKind="receivable"|"receipt"|"expense"|"commission";
+export type FinanceData={companies:{id:string;name:string}[];contracts:Contract[];receivables:{id:string;contract_id:string;label:string;amount_cents:number;received_cents:number;due_on:string|null;evidence_ref:string;receipts:{id:string;amount_cents:number;received_on:string;reference:string}[]}[];expenses:{id:string;amount_cents:number;incurred_on:string;category:string;label:string;state:string;evidence_ref:string}[];commissions:{id:string;contract_id:string;period_start:string;period_end:string;base_amount_cents:number;rate_bps:number;basis:string;amount_cents:number;evidence_ref:string}[];read_at:string};
 export interface Backend {
   mode: "live" | "demo";
   managementOverview?(orgId:string): Promise<ManagementOverview>;
@@ -109,6 +114,9 @@ export interface Backend {
   loadProjectOperations?(orgId:string,projectId:string):Promise<ProjectOperationsData>;
   saveProjectSource?(orgId:string,projectId:string,input:ProjectSourceInput):Promise<void>;
   recordProjectActivity?(orgId:string,projectId:string,input:ActivityInput):Promise<void>;
+  listProjectFinance?(orgId:string,projectId:string):Promise<FinanceData>;
+  saveContract?(orgId:string,projectId:string,id:string,revision:number,data:ContractInput,reason:string):Promise<void>;
+  recordProjectFinance?(orgId:string,projectId:string,requestId:string,kind:FinanceKind,data:Record<string,string|number|null>):Promise<void>;
   listProjectTracking?(orgId:string,projectId:string):Promise<ProjectTrackingData>;
   createProjectTracking?(orgId:string,projectId:string,input:TrackingInput):Promise<void>;
   updateProjectTracking?(orgId:string,projectId:string,linkId:string,input:Omit<TrackingInput,"source_id"|"campaign_id"|"request_id">,reason:string):Promise<void>;
@@ -304,6 +312,16 @@ export function liveBackend(client: SupabaseClient, userId: string): Backend {
         _kind:profile.project_kind,_state:profile.project_state,_client:profile.client_label,_config:profile.project_config,_reason:reason,
       });
       if(error)fail(error);
+    },
+    async listProjectFinance(orgId,projectId){
+      const {data,error}=await client.rpc("os_list_project_finance",{_org:orgId,_project:projectId});
+      if(error)fail(error);return data as FinanceData;
+    },
+    async saveContract(orgId,projectId,id,revision,data,reason){
+      const {error}=await client.rpc("os_save_contract",{_org:orgId,_project:projectId,_id:id,_revision:revision,_data:data,_reason:reason});if(error)fail(error);
+    },
+    async recordProjectFinance(orgId,projectId,requestId,kind,data){
+      const {error}=await client.rpc("os_record_project_finance",{_org:orgId,_project:projectId,_request:requestId,_kind:kind,_data:data});if(error)fail(error);
     },
     async listProjectTracking(orgId,projectId){
       const {data,error}=await client.rpc("os_list_project_tracking",{_org:orgId,_project:projectId});
