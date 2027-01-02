@@ -25,7 +25,7 @@ alter table storage.objects enable row level security;
 create function storage.foldername(name text) returns text[] language sql immutable as $$ select string_to_array(name,'/') $$;
 create function auth.jwt() returns jsonb language sql stable as $$ select coalesce(nullif(current_setting('request.jwt.claims',true),'')::jsonb,'{}'::jsonb) $$;
 SQL
-for f in drizzle/migrations/0000_migration.sql drizzle/migrations/0001_team_events_archive.sql drizzle/migrations/0002_create_contents.sql drizzle/migrations/0010_marketing_v1_1_campaigns.sql drizzle/migrations/0017_biiz_companies.sql drizzle/migrations/0025_axium_project_tracking.sql drizzle/migrations/0026_axium_contract_finance.sql; do
+for f in drizzle/migrations/0000_migration.sql drizzle/migrations/0001_team_events_archive.sql drizzle/migrations/0002_create_contents.sql drizzle/migrations/0010_marketing_v1_1_campaigns.sql drizzle/migrations/0017_biiz_companies.sql drizzle/migrations/0025_axium_project_tracking.sql drizzle/migrations/0026_axium_contract_finance.sql drizzle/migrations/0016_maximus_usage.sql drizzle/migrations/0018_loukas_builds.sql drizzle/migrations/0027_axium_studio_dossier.sql; do
   $P -f "$f" >/dev/null 2>&1 || { $P -f "$f"; exit 1; }
 done
 $P -f tests/sql/agents_setup.sql >/dev/null || exit 1
@@ -177,6 +177,46 @@ ok "agent cannot read other organization finance" "$(api "$TOK" get_project_fina
 ok "agent finance response excludes unrelated company list" "$( [[ "$(api "$TOK" get_project_finance '{"id":"'$PRJ'"}')" == *'"companies"'* ]] && echo leak || echo clean)" "clean"
 ok "agent cannot invoke financial mutation as an API action" "$(api "$TOK" record_project_finance '{}')" "unknown_action"
 ok "finance operation is audit attributed to owner" "$(q "select actor_id from public.os_plan_changes where entity='finance_commission'")" "$OWNER"
+
+echo "Native Studio dossier and release qualification"
+STP=54000000-0000-0000-0000-000000000001
+q "$(as_owner $OWNER) insert into public.os_projects(id,org_id,title,outcome,project_kind,project_state,client_label) values ('$STP','$ORG','Fixture Studio Native','Fixture release','studio','active','Fixture');" >/dev/null || exit 1
+STSRC=$(q "$(as_owner $OWNER) select public.os_save_project_source('$ORG','$STP','github','fixture/repo','Repository fixture','verified','fixture:repository','Fixture source')->>'id';" | tail -1)
+STPB=$(q "$(as_owner $OWNER) insert into public.os_sops(org_id,title,pole,version,steps) values ('$ORG','PB-01 — Fixture Studio [RC2]','Core',2,'1. TST-003 — Fixture execution → preuve : Proof fixture') returning id;" | tail -1)
+STMAND=$(q "$(as_owner $OWNER) select public.os_create_mandate('$ORG','$STP','FIX-STUDIO-001','Studio mandate','Fixture','Proof','No external action','P1','$STPB')->>'id';" | tail -1)
+STDATA='{"requirements":"Fixture","benchmark":"Fixture","architecture":"Fixture","design_system":"Fixture","backlog":"Fixture","environments":"Fixture","documentation":"Fixture","maintenance":"Fixture"}'
+STSHA=0123456789abcdef0123456789abcdef01234567
+studio_save(){ q "$(as_owner $OWNER) select public.os_save_project_studio('$ORG','$STP',$1,'webapp','Fixture brief','recette','$STDATA'::jsonb,'$STSRC','$STMAND','$STSHA','https://example.com/fixture','fixture:deploy','Fixture revision');"; }
+ok "native Studio dossier created on existing project" "$(studio_save 0)" '"studio_revision": 1'
+ok "native Studio duplicate save requires current revision" "$(studio_save 0)" "studio_conflict"
+ok "agent reads native dossier and candidate SHA" "$(api "$TOK" get_project_studio '{"id":"'$STP'"}')" "$STSHA"
+ok "agent cannot read Studio across organizations" "$(api "$TOK" get_project_studio '{"id":"30000000-0000-0000-0000-000000000002"}')" "project_not_found"
+ok "other owner denied Studio read" "$(q "$(as_owner $OTHER) select public.os_get_project_studio('$ORG','$STP');")" "forbidden"
+ok "legacy direct write cannot qualify native dossier" "$(q "$(as_owner $OWNER) update public.os_builds set stage='en_ligne' where project_id='$STP' and native_mode; select stage from public.os_builds where project_id='$STP' and native_mode;" | tail -1)" "recette"
+ok "native qualification blocked without Playbook execution" "$(q "$(as_owner $OWNER) select public.os_qualify_project_studio('$ORG','$STP',1,'Fixture gate');")" "mandate_incomplete"
+STRUN=$(q "$(as_owner $OWNER) select public.os_start_mandate('$ORG','$STMAND')->'run'->>'run_id';" | tail -1)
+STTASK=$(q "select task_id from public.os_playbook_run_steps where run_id='$STRUN'")
+q "$(as_owner $OWNER) update public.os_tasks set status='submitted',evidence='fixture:proof' where id='$STTASK'; update public.os_tasks set status='done' where id='$STTASK';" >/dev/null || exit 1
+ok "qualification blocked without six tests" "$(q "$(as_owner $OWNER) select public.os_qualify_project_studio('$ORG','$STP',1,'Fixture gate');")" "studio_incomplete"
+stcheck(){ q "$(as_owner $OWNER) select public.os_record_studio_check('$ORG','$STP',$1,'$2','$3','$4','Fixture expected','Fixture actual','fixture:proof','2027-01-01T10:00:00Z');"; }
+STREQ=55000000-0000-0000-0000-000000000001
+ok "record evidence-bearing acceptance test" "$(stcheck 1 "$STREQ" functional PASS)" '"status": "PASS"'
+ok "recording same test is idempotent" "$(stcheck 1 "$STREQ" functional PASS)" '"status": "PASS"'
+ok "conflicting retry is rejected" "$(stcheck 1 "$STREQ" functional FAIL)" "invalid_request_id"
+for criterion in security migration deployment rollback operations; do
+ RID=$(q "select gen_random_uuid()")
+ ok "record $criterion acceptance proof" "$(stcheck 1 "$RID" "$criterion" PASS)" '"status": "PASS"'
+done
+ok "native qualification with proof and completed Playbook" "$(q "$(as_owner $OWNER) select public.os_qualify_project_studio('$ORG','$STP',1,'Fixture independent review');")" '"stage": "en_ligne"'
+ok "agent readback includes qualified state" "$(api "$TOK" get_project_studio '{"id":"'$STP'"}')" '"stage": "en_ligne"'
+RID=$(q "select gen_random_uuid()")
+ok "new failure is recorded after qualification" "$(stcheck 1 "$RID" functional FAIL)" '"status": "FAIL"'
+ok "failure revokes the release qualification" "$(q "$(as_owner $OWNER) select public.os_get_project_studio('$ORG','$STP')->'dossier'->>'stage';" | tail -1)" "recette"
+ok "failed latest check blocks requalification" "$(q "$(as_owner $OWNER) select public.os_qualify_project_studio('$ORG','$STP',1,'Fixture gate');")" "studio_incomplete"
+ok "next revision resets current qualification" "$(studio_save 1)" '"studio_revision": 2'
+ok "old evidence retained, current checks empty" "$(q "$(as_owner $OWNER) select case when jsonb_array_length(public.os_get_project_studio('$ORG','$STP')->'current_checks')=0 and jsonb_array_length(public.os_get_project_studio('$ORG','$STP')->'checks')=7 then 'STUDIO_OK' else 'STUDIO_BAD' end;" | tail -1)" "STUDIO_OK"
+ok "stale test cannot attach to new candidate" "$(stcheck 1 "$STREQ" functional PASS)" "studio_conflict"
+ok "agent cannot attest release" "$(api "$TOK" qualify_project_studio '{}')" "unknown_action"
 
 echo "Missions"
 ok "list missions (open only by default)" "$(api "$TOK" list_missions '{}')" "Finaliser livrable BKS"
