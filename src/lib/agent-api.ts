@@ -38,6 +38,9 @@ export const AGENT_ACTIONS: AgentAction[] = [
     params: {},
   },
   {
+    name: "get_project",write:false,scope:"read",summary:"Lire le dossier métier d’un projet",description:"Lit la configuration déclarée, le statut, le client et la révision du projet de l’organisation. Les sources déclarées ne sont pas des connexions vérifiées.",params:{id:uuid},required:["id"],
+  },
+  {
     name: "list_missions",
     write: false,
     scope: "read",
