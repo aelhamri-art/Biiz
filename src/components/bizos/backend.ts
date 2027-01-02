@@ -57,6 +57,17 @@ export type DailyReport = {
   author_id: string;
   updated_at: string;
 };
+export type MandateState="ready"|"running"|"blocked"|"closed"|"archived";
+export type MandateInput={project_id:string|null;code:string;title:string;scope:string;expected:string;authorization_notes:string;priority:Priority;playbook_id:string|null};
+export type Mandate=MandateInput & {id:string;org_id:string;state:MandateState;run_id:string|null;closure_evidence:string;created_by:string;created_at:string;updated_at:string};
+export type ProjectSourceState="declared"|"verified"|"revoked";
+export type ProjectSourceInput={provider:string;external_account_id:string;label:string;state:ProjectSourceState;verification_ref:string;reason:string};
+export type ProjectSource=Omit<ProjectSourceInput,"reason"> & {id:string;project_id:string;verified_at:string|null;updated_at:string};
+export type ActivityKind="analysis"|"performance"|"recommendation"|"action"|"deliverable"|"evidence"|"incident";
+export type MetricValues=Record<string,{value:number|null;unit:string}>;
+export type ActivityInput={source_id:string|null;mandate_id:string|null;kind:ActivityKind;title:string;body:string;evidence_ref:string;period_start:string|null;period_end:string|null;metrics:MetricValues;reason:string;request_key:string};
+export type ProjectActivity=ActivityInput & {id:string;recorded_by:string;recorded_at:string};
+export type ProjectOperationsData={sources:ProjectSource[];activity:ProjectActivity[]};
 export interface Backend {
   mode: "live" | "demo";
   managementOverview?(orgId:string): Promise<ManagementOverview>;
@@ -88,6 +99,13 @@ export interface Backend {
     profile?: ProjectProfile,
   ): Promise<void>;
   configureProject?(orgId:string, project:Project, profile:ProjectProfile, reason:string): Promise<void>;
+  listMandates?(orgId:string,projectId?:string):Promise<Mandate[]>;
+  createMandate?(orgId:string,input:MandateInput):Promise<void>;
+  startMandate?(orgId:string,id:string):Promise<{run:{run_id:string;created:boolean;missions:number}}>;
+  setMandateState?(orgId:string,id:string,state:Exclude<MandateState,"running">,reason:string,evidence:string):Promise<void>;
+  loadProjectOperations?(orgId:string,projectId:string):Promise<ProjectOperationsData>;
+  saveProjectSource?(orgId:string,projectId:string,input:ProjectSourceInput):Promise<void>;
+  recordProjectActivity?(orgId:string,projectId:string,input:ActivityInput):Promise<void>;
   recordDecision(orgId: string, title: string, rationale: string): Promise<void>;
   triage(item: InboxItem, action: TriageAction): Promise<void>;
   /** Loukas client builds (owner only). Throws "loukas_missing" when the table is not installed. */
@@ -279,6 +297,42 @@ export function liveBackend(client: SupabaseClient, userId: string): Backend {
         _org:orgId,_project:project.id,_revision:project.profile_revision??0,
         _kind:profile.project_kind,_state:profile.project_state,_client:profile.client_label,_config:profile.project_config,_reason:reason,
       });
+      if(error)fail(error);
+    },
+    async listMandates(orgId,projectId) {
+      let q=client.from("os_mandates").select("*").eq("org_id",orgId);
+      if(projectId)q=q.eq("project_id",projectId);
+      const {data,error}=await q.order("updated_at",{ascending:false}).limit(200);
+      if(error)fail(error);return (data??[]) as Mandate[];
+    },
+    async createMandate(orgId,m){
+      const {error}=await client.rpc("os_create_mandate",{_org:orgId,_project:m.project_id,_code:m.code,_title:m.title,_scope:m.scope,_expected:m.expected,_authorization:m.authorization_notes,_priority:m.priority,_playbook:m.playbook_id});
+      if(error)fail(error);
+    },
+    async startMandate(orgId,id){
+      const {data,error}=await client.rpc("os_start_mandate",{_org:orgId,_id:id});
+      if(error)fail(error);
+      if(!data?.run?.run_id||!Number.isInteger(data.run.missions))throw Error("Réponse de lancement invalide ; vérifier le mandat avant relance.");
+      return data as {run:{run_id:string;created:boolean;missions:number}};
+    },
+    async setMandateState(orgId,id,state,reason,evidence){
+      const {error}=await client.rpc("os_set_mandate_state",{_org:orgId,_id:id,_state:state,_reason:reason,_evidence:evidence});
+      if(error)fail(error);
+    },
+    async loadProjectOperations(orgId,projectId){
+      const [sources,activity]=await Promise.all([
+        client.from("os_project_sources").select("*").eq("org_id",orgId).eq("project_id",projectId).order("provider").order("external_account_id"),
+        client.from("os_project_activity").select("*").eq("org_id",orgId).eq("project_id",projectId).order("recorded_at",{ascending:false}).limit(200),
+      ]);
+      if(sources.error)fail(sources.error);if(activity.error)fail(activity.error);
+      return {sources:(sources.data??[]) as ProjectSource[],activity:(activity.data??[]) as ProjectActivity[]};
+    },
+    async saveProjectSource(orgId,projectId,v){
+      const {error}=await client.rpc("os_save_project_source",{_org:orgId,_project:projectId,_provider:v.provider,_account:v.external_account_id,_label:v.label,_state:v.state,_verification:v.verification_ref,_reason:v.reason});
+      if(error)fail(error);
+    },
+    async recordProjectActivity(orgId,projectId,v){
+      const {error}=await client.rpc("os_record_project_activity",{_org:orgId,_project:projectId,_source:v.source_id,_mandate:v.mandate_id,_kind:v.kind,_title:v.title,_body:v.body,_evidence:v.evidence_ref,_start:v.period_start,_end:v.period_end,_metrics:v.metrics,_reason:v.reason,_request:v.request_key});
       if(error)fail(error);
     },
     recordDecision: (orgId, title, rationale) =>
