@@ -36,6 +36,8 @@ import {
   Initials,
 } from "./primitives";
 import { printSop } from "./sop-document";
+import { ProjectProfileFields, readProjectProfile } from "./project-profile";
+import type { ProjectProfile } from "@/lib/bizos";
 
 export function personName(s: Snapshot, id: string) {
   if (id === s.userId) return "Moi";
@@ -651,6 +653,7 @@ export function ProjectForm({
     outcome: string,
     goal: string | null,
     due: string | null,
+    profile?: ProjectProfile,
   ) => Promise<void>;
 }) {
   const [busy, setBusy] = useState(false),
@@ -669,6 +672,7 @@ export function ProjectForm({
             String(f.get("outcome")).trim(),
             String(f.get("goal") || "") || null,
             String(f.get("due") || "") || null,
+            readProjectProfile(f),
           );
         } catch (err) {
           setError(errorText(err));
@@ -697,6 +701,7 @@ export function ProjectForm({
           <input name="due" type="date" className="bz-field" />
         </Label>
       </div>
+      <ProjectProfileFields />
       <ErrorLine error={error} />
       <button className="bz-btn bz-btn-primary" disabled={busy}>
         Créer le projet
