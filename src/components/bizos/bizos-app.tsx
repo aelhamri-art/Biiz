@@ -161,7 +161,7 @@ export function BizOsApp({
 
   return (
     <div className="bz-scope bizos">
-      <header className="sticky top-0 z-40 px-3 pt-3 sm:px-5">
+      <header className="sticky top-0 z-40 isolate bg-[#0c0e12] px-3 pb-2 pt-3 sm:px-5">
         <div className="bz-dock mx-auto flex max-w-[1440px] items-center gap-2 rounded-[22px] px-3 py-2 sm:gap-3 sm:px-4">
           {homeHref && (
             <a
@@ -444,8 +444,8 @@ export function BizOsApp({
               <ProjectForm
                 s={s}
                 goalId={create.goal}
-                onSubmit={async (t, o, g, d) => {
-                  await os.actions.createProject(t, o, g, d);
+                onSubmit={async (t, o, g, d, profile) => {
+                  await os.actions.createProject(t, o, g, d, profile);
                   setCreate(null);
                   setToast("Projet créé.");
                 }}
