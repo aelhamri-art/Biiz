@@ -196,7 +196,7 @@ ok "legacy direct write cannot qualify native dossier" "$(q "$(as_owner $OWNER) 
 ok "native qualification blocked without Playbook execution" "$(q "$(as_owner $OWNER) select public.os_qualify_project_studio('$ORG','$STP',1,'Fixture gate');")" "mandate_incomplete"
 STRUN=$(q "$(as_owner $OWNER) select public.os_start_mandate('$ORG','$STMAND')->'run'->>'run_id';" | tail -1)
 STTASK=$(q "select task_id from public.os_playbook_run_steps where run_id='$STRUN'")
-q "$(as_owner $OWNER) update public.os_tasks set status='submitted',evidence='fixture:proof' where id='$STTASK'; update public.os_tasks set status='done' where id='$STTASK';" >/dev/null || exit 1
+q "$(as_owner $OWNER) update public.os_tasks set status='submitted',evidence='fixture:proof',checked_steps=array[1] where id='$STTASK'; update public.os_tasks set status='done' where id='$STTASK';" >/dev/null || exit 1
 ok "qualification blocked without six tests" "$(q "$(as_owner $OWNER) select public.os_qualify_project_studio('$ORG','$STP',1,'Fixture gate');")" "studio_incomplete"
 stcheck(){ q "$(as_owner $OWNER) select public.os_record_studio_check('$ORG','$STP',$1,'$2','$3','$4','Fixture expected','Fixture actual','fixture:proof','2027-01-01T10:00:00Z');"; }
 STREQ=55000000-0000-0000-0000-000000000001
