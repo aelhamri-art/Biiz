@@ -25,7 +25,7 @@ alter table storage.objects enable row level security;
 create function storage.foldername(name text) returns text[] language sql immutable as $$ select string_to_array(name,'/') $$;
 create function auth.jwt() returns jsonb language sql stable as $$ select coalesce(nullif(current_setting('request.jwt.claims',true),'')::jsonb,'{}'::jsonb) $$;
 SQL
-for f in drizzle/migrations/0000_migration.sql drizzle/migrations/0001_team_events_archive.sql drizzle/migrations/0002_create_contents.sql drizzle/migrations/0010_marketing_v1_1_campaigns.sql drizzle/migrations/0017_biiz_companies.sql drizzle/migrations/0025_axium_project_tracking.sql drizzle/migrations/0026_axium_contract_finance.sql drizzle/migrations/0016_maximus_usage.sql drizzle/migrations/0018_loukas_builds.sql drizzle/migrations/0027_axium_studio_dossier.sql; do
+for f in drizzle/migrations/0000_migration.sql drizzle/migrations/0001_team_events_archive.sql drizzle/migrations/0002_create_contents.sql drizzle/migrations/0010_marketing_v1_1_campaigns.sql drizzle/migrations/0017_biiz_companies.sql drizzle/migrations/0025_axium_project_tracking.sql drizzle/migrations/0026_axium_contract_finance.sql drizzle/migrations/0016_maximus_usage.sql drizzle/migrations/0018_loukas_builds.sql drizzle/migrations/0027_axium_studio_dossier.sql drizzle/migrations/0028_axium_run_controls.sql; do
   $P -f "$f" >/dev/null 2>&1 || { $P -f "$f"; exit 1; }
 done
 $P -f tests/sql/agents_setup.sql >/dev/null || exit 1
@@ -217,6 +217,33 @@ ok "next revision resets current qualification" "$(studio_save 1)" '"studio_revi
 ok "old evidence retained, current checks empty" "$(q "$(as_owner $OWNER) select case when jsonb_array_length(public.os_get_project_studio('$ORG','$STP')->'current_checks')=0 and jsonb_array_length(public.os_get_project_studio('$ORG','$STP')->'checks')=7 then 'STUDIO_OK' else 'STUDIO_BAD' end;" | tail -1)" "STUDIO_OK"
 ok "stale test cannot attach to new candidate" "$(stcheck 1 "$STREQ" functional PASS)" "studio_conflict"
 ok "agent cannot attest release" "$(api "$TOK" qualify_project_studio '{}')" "unknown_action"
+
+echo "Persistent playbook execution controls"
+RUN2=$(q "$(as_owner $OWNER) select public.os_launch_playbook('$ORG','$STPB','FIX-CORE-001','$STP','P1')->>'run_id';" | tail -1)
+TASK2=$(q "select task_id from public.os_playbook_run_steps where run_id='$RUN2'")
+[[ "$TASK2" =~ ^[0-9a-f-]{36}$ ]] || { echo "Run fixture failed"; exit 1; }
+ok "playbook snapshot preserves official version" "$(api "$TOK" get_playbook_run '{"id":"'$RUN2'"}')" '"version": 2'
+ok "SOP version preserved at launch" "$(api "$TOK" get_playbook_run '{"id":"'$RUN2'"}')" '"version": 3'
+ok "owner pauses the actual run" "$(q "$(as_owner $OWNER) select public.os_set_run_state('$ORG','$RUN2','paused','Fixture pause');")" '"control_state": "paused"'
+ok "paused mission cannot advance" "$(q "$(as_owner $OWNER) update public.os_tasks set status='doing' where id='$TASK2';")" "run_paused"
+ok "foreign organization cannot control run" "$(q "$(as_owner $OTHER) select public.os_set_run_state('$ORG','$RUN2','active','Fixture unauthorized');")" "forbidden"
+ok "foreign organization cannot read run" "$(q "$(as_owner $OTHER) select public.os_get_playbook_run('$ORG','$RUN2');")" "forbidden"
+ok "resume restores execution control" "$(q "$(as_owner $OWNER) select public.os_set_run_state('$ORG','$RUN2','active','Fixture resume');")" '"control_state": "active"'
+ok "unassigned agent cannot progress a run" "$(api "$TOK" set_mission_status '{"id":"'$TASK2'","status":"doing","reason":"Fixture unauthorized"}')" "executor_not_assigned"
+AGID=$(q "select id from public.os_agents where org_id='$ORG' and name='DG IA'")
+ok "explicit machine assignment retained" "$(q "$(as_owner $OWNER) select public.os_assign_run_executor('$ORG','$RUN2',1,'agent','$AGID','Fixture assignment');")" '"executor_kind": "agent"'
+ok "assigned agent can start mission" "$(api "$TOK" set_mission_status '{"id":"'$TASK2'","status":"doing","reason":"Fixture start"}')" '"status": "doing"'
+ok "assigned agent can submit evidence and steps" "$(api "$TOK" set_mission_status '{"id":"'$TASK2'","status":"submitted","evidence":"fixture:executed","checked_steps":[1],"reason":"Fixture submission"}')" '"status": "submitted"'
+RQ=$(q "select gen_random_uuid()")
+review_run(){ q "$(as_owner $OWNER) select public.os_record_sop_review('$ORG','$RUN2',1,'$RQ','PASS','Fixture operations','Fixture result','fixture:proof','','',null);"; }
+ok "cannot qualify before human task validation" "$(review_run)" "qualification_incomplete"
+q "$(as_owner $OWNER) update public.os_tasks set status='done' where id='$TASK2';" >/dev/null || exit 1
+ok "owner qualifies completed frozen SOP" "$(review_run)" '"outcome": "PASS"'
+ok "qualification retry is idempotent" "$(review_run)" '"outcome": "PASS"'
+ok "actual execution proof accessible to agent" "$(api "$TOK" get_playbook_run '{"id":"'$RUN2'"}')" "Fixture operations"
+ok "unknown cost remains null" "$(api "$TOK" get_playbook_run '{"id":"'$RUN2'"}')" '"cost_cents": null'
+ok "agent cannot qualify SOP directly" "$(api "$TOK" record_sop_review '{}')" "unknown_action"
+ok "owner task context exposes frozen SOP" "$(q "$(as_owner $OWNER) select sop_snapshot->>'steps' from public.os_run_task_context('$ORG') where task_id='$TASK2';" | tail -1)" "Verify evidence"
 
 echo "Missions"
 ok "list missions (open only by default)" "$(api "$TOK" list_missions '{}')" "Finaliser livrable BKS"
