@@ -3,6 +3,7 @@ import { useQuery,useQueryClient } from "@tanstack/react-query";
 import { projectProfile,projectPlaybooks,type Snapshot,type Project } from "@/lib/bizos";
 import type { Backend,Mandate, MandateState,ProjectSource,ProjectSourceState,ActivityKind,MetricValues } from "./backend";
 import { Label, ErrorLine,errorText } from "./primitives";
+import { ProjectTracking } from "./project-tracking";
 
 const dateTime=(x:string)=>new Date(x).toLocaleString("fr-FR",{timeZone:"Europe/Paris"});
 const stateLabel:Record<MandateState,string>={ready:"Prêt",running:"Lancé",blocked:"Bloqué",closed:"Clôturé",archived:"Archivé"};
@@ -79,7 +80,7 @@ export function parseMetricRows(rows:MetricDraft[]):MetricValues{
  return out;
 }
 export function ProjectOperations({s,project,backend}:{s:Snapshot;project:Project;backend:Backend}){
- const qc=useQueryClient(),[tab,setTab]=useState<"mandates"|"sources"|"activity">("mandates");
+ const qc=useQueryClient(),[tab,setTab]=useState<"mandates"|"sources"|"activity"|"tracking">("mandates");
  const enabled=s.owner&&backend.mode==="live"&&!!backend.loadProjectOperations;
  const q=useQuery({queryKey:["axium-project-ops",backend.mode,backend.userId,s.org.id,project.id],enabled,queryFn:()=>backend.loadProjectOperations!(s.org.id,project.id)});
  const mandates=useMandates(s,backend,project.id);
@@ -91,8 +92,8 @@ export function ProjectOperations({s,project,backend}:{s:Snapshot;project:Projec
  async function execute(fn:()=>Promise<void>){setBusy(true);setError("");setMessage("");try{await fn();await qc.invalidateQueries({queryKey:["axium-project-ops",backend.mode,backend.userId,s.org.id,project.id]});}catch(e){setError(errorText(e));}finally{setBusy(false);}}
  if(!enabled)return <Empty>Opérations du projet indisponibles dans ce mode.</Empty>;
  return <div className="space-y-3">
-  <div className="grid grid-cols-3 gap-1 rounded-lg bg-white/[.04] p-1" role="tablist">{(["mandates","sources","activity"] as const).map(t=><button key={t} role="tab" aria-selected={tab===t} type="button" className={"rounded-md px-2 py-2 text-xs "+(tab===t?"bg-white/10 text-white":"text-slate-400")} onClick={()=>{setTab(t);setError("");setMessage("");}}>{t==="mandates"?"Mandats":t==="sources"?"Sources":"Résultats & preuves"}</button>)}</div>
-  {tab==="mandates"?<MandatePanel s={s} backend={backend} project={project}/>:q.isPending?<Empty>Chargement des données…</Empty>:q.isError?<QueryError retry={()=>void q.refetch()}/>:tab==="sources"?<>
+  <div className="grid grid-cols-2 sm:grid-cols-4 gap-1 rounded-lg bg-white/[.04] p-1" role="tablist">{(["mandates","sources","activity","tracking"] as const).map(t=><button key={t} role="tab" aria-selected={tab===t} type="button" className={"rounded-md px-2 py-2 text-xs "+(tab===t?"bg-white/10 text-white":"text-slate-400")} onClick={()=>{setTab(t);setError("");setMessage("");}}>{t==="mandates"?"Mandats":t==="sources"?"Sources":t==="tracking"?"Tracking":"Résultats & preuves"}</button>)}</div>
+  {tab==="mandates"?<MandatePanel s={s} backend={backend} project={project}/>:tab==="tracking"?<ProjectTracking orgId={s.org.id} projectId={project.id} backend={backend}/>:q.isPending?<Empty>Chargement des données…</Empty>:q.isError?<QueryError retry={()=>void q.refetch()}/>:tab==="sources"?<>
    <div className="flex items-center justify-between gap-2"><Empty>Association exacte des sources au dossier, distincte de l’état de connexion API.</Empty>{backend.saveProjectSource&&<button type="button" className={btn} onClick={()=>{setSelectedSource(null);setSourceForm(!sourceForm);}}>Source +</button>}</div>
    {sourceForm&&<form key={selectedSource?.id??"new"} className={box} onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);void execute(async()=>{
     await backend.saveProjectSource!(s.org.id,project.id,{provider:val(f,"provider"),external_account_id:val(f,"account"),label:val(f,"label"),state:val(f,"state") as ProjectSourceState,verification_ref:val(f,"verification"),reason:val(f,"reason")});setSourceForm(false);setSelectedSource(null);setMessage("Association enregistrée, sans appel externe.");
