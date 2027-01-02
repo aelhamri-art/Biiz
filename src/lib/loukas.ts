@@ -64,6 +64,7 @@ export const SpecSchema = z.object({
 export type Spec = z.infer<typeof SpecSchema>;
 
 export type Build = {
+  native_mode?: boolean;
   id: string;
   org_id: string;
   title: string;
