@@ -14,6 +14,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { toast } from "sonner";
 import { CHANNELS, FORMATS, NATURES, aggregate, channelLabel, channelMode, eur, labelOf, parseCalendarCsv } from "@/lib/marketing";
 import { randomCode, slugify } from "@/lib/utm";
+import { safeTrackingDestination } from "@/lib/tracking-redirect";
 import { aggregateInput, num, type Content, type MarketingData } from "@/components/marketing/use-marketing";
 import { AdForm } from "@/components/marketing/ads";
 
@@ -314,7 +315,7 @@ function Distributions({ wsId, m, c }: { wsId: string; m: MarketingData; c: Cont
     const { data: u } = await supabase.auth.getUser();
     let link_id: string | null = null;
     if (dest.trim()) {
-      try { new URL(dest.trim()); } catch { toast.error("URL de destination invalide"); return; }
+      try { safeTrackingDestination(dest); } catch { toast.error("Destination publique HTTP(S) requise, sans identifiants."); return; }
       const mode = channelMode(channel);
       const { data, error } = await supabase.from("links").insert({
         workspace_id: wsId, code: randomCode(), name: `${c.title} · ${channelLabel(channel)}`.slice(0, 160), destination_url: dest.trim(),
