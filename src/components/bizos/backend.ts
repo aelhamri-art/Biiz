@@ -19,6 +19,7 @@ import {
   type Member,
   type Org,
   type Project,
+  type ProjectProfile,
   type Snapshot,
   type Sop,
   type Win,
@@ -84,7 +85,9 @@ export interface Backend {
     outcome: string,
     goal_id: string | null,
     due_on: string | null,
+    profile?: ProjectProfile,
   ): Promise<void>;
+  configureProject?(orgId:string, project:Project, profile:ProjectProfile, reason:string): Promise<void>;
   recordDecision(orgId: string, title: string, rationale: string): Promise<void>;
   triage(item: InboxItem, action: TriageAction): Promise<void>;
   /** Loukas client builds (owner only). Throws "loukas_missing" when the table is not installed. */
@@ -269,8 +272,15 @@ export function liveBackend(client: SupabaseClient, userId: string): Backend {
     createMission: (orgId, input) => insert("os_tasks", { org_id: orgId, ...input }),
     createGoal: (orgId, title, metric, due_on) =>
       insert("os_goals", { org_id: orgId, title, metric, due_on }),
-    createProject: (orgId, title, outcome, goal_id, due_on) =>
-      insert("os_projects", { org_id: orgId, title, outcome, goal_id, due_on }),
+    createProject: (orgId, title, outcome, goal_id, due_on, profile) =>
+      insert("os_projects", { org_id: orgId, title, outcome, goal_id, due_on, ...(profile??{}) }),
+    async configureProject(orgId, project, profile, reason) {
+      const {error}=await client.rpc("os_configure_project",{
+        _org:orgId,_project:project.id,_revision:project.profile_revision??0,
+        _kind:profile.project_kind,_state:profile.project_state,_client:profile.client_label,_config:profile.project_config,_reason:reason,
+      });
+      if(error)fail(error);
+    },
     recordDecision: (orgId, title, rationale) =>
       insert("os_decisions", { org_id: orgId, title, rationale }),
     async triage(item, action) {
@@ -892,7 +902,7 @@ export function demoBackend(): Backend {
         created_at: new Date().toISOString(),
       });
     },
-    async createProject(orgId, title, outcome, goal_id, due_on) {
+    async createProject(orgId, title, outcome, goal_id, due_on, profile) {
       await wait();
       projects.unshift({
         id: uid("p"),
@@ -901,6 +911,7 @@ export function demoBackend(): Backend {
         outcome,
         goal_id,
         due_on,
+        ...(profile??{}),
         created_at: new Date().toISOString(),
       });
     },
