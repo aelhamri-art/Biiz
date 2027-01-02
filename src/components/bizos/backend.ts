@@ -83,6 +83,9 @@ export type StudioDossier=Omit<StudioInput,"stage">&{stage:StudioInput["stage"]|
 export type StudioCheckInput={request_id:string;criterion:string;status:"PASS"|"FAIL"|"BLOCKED";expected:string;actual:string;evidence_ref:string;observed_at:string};
 export type StudioCheck=StudioCheckInput&{id:number;revision:number;recorded_by:string;recorded_at:string};
 export type StudioData={dossier:StudioDossier|null;checks:StudioCheck[];current_checks:StudioCheck[];read_at:string};
+export type RunReview={id:number;ordinal:number;outcome:"PASS"|"FAIL"|"BLOCKED";operations:string;result:string;evidence_ref:string;anomalies:string;corrections:string;cost_cents:number|null;recorded_at:string};
+export type RunReviewInput=Omit<RunReview,"id"|"recorded_at">&{request_id:string};
+export type RunData={run:{id:string;mandate:string;control_state:"active"|"paused";playbook_snapshot:Sop|null};steps:{ordinal:number;task:Mission;sop_snapshot:Sop|null;executor_kind:"human"|"agent"|"automation";executor_agent_id:string|null;review:RunReview|null}[];reviews:RunReview[]};
 export interface Backend {
   mode: "live" | "demo";
   managementOverview?(orgId:string): Promise<ManagementOverview>;
@@ -123,6 +126,10 @@ export interface Backend {
   recordProjectActivity?(orgId:string,projectId:string,input:ActivityInput):Promise<void>;
   listProjectFinance?(orgId:string,projectId:string):Promise<FinanceData>;
   getProjectStudio?(orgId:string,projectId:string):Promise<StudioData>;
+  getPlaybookRun?(orgId:string,runId:string):Promise<RunData>;
+  setRunState?(orgId:string,runId:string,state:"active"|"paused",reason:string):Promise<void>;
+  assignRunExecutor?(orgId:string,runId:string,ordinal:number,kind:"human"|"agent"|"automation",agentId:string|null,reason:string):Promise<void>;
+  recordSopReview?(orgId:string,runId:string,v:RunReviewInput):Promise<void>;
   saveProjectStudio?(orgId:string,projectId:string,revision:number,data:StudioInput,reason:string):Promise<void>;
   recordStudioCheck?(orgId:string,projectId:string,revision:number,data:StudioCheckInput):Promise<void>;
   qualifyProjectStudio?(orgId:string,projectId:string,revision:number,reason:string):Promise<void>;
@@ -268,7 +275,10 @@ export function liveBackend(client: SupabaseClient, userId: string): Backend {
           r.ready,
         ]),
       );
-      for (const t of tasks) t.dependency_ready = ready.get(t.id) ?? false;
+      const execution=await client.rpc("os_run_task_context",{_org:id});
+      if(execution.error&&!["PGRST202","42883"].includes(execution.error.code??""))fail(execution.error);
+      const contexts=new Map(((execution.data??[]) as {task_id:string;control_state:"active"|"paused";sop_snapshot:Sop|null}[]).map(x=>[x.task_id,x]));
+      for (const t of tasks){t.dependency_ready=ready.get(t.id)??false;const x=contexts.get(t.id);if(x){t.run_control_state=x.control_state;t.execution_sop_snapshot=x.sop_snapshot;}}
       let wins: Win[];
       if (owner) {
         const audit = await rows<{ task_id: string; new_status: string; created_at: string }>(
@@ -401,6 +411,10 @@ export function liveBackend(client: SupabaseClient, userId: string): Backend {
         .eq("id", item.id);
       if (error) fail(error);
     },
+    async getPlaybookRun(orgId,runId){const {data,error}=await client.rpc("os_get_playbook_run",{_org:orgId,_run:runId});if(error)fail(error);return data as RunData;},
+    async setRunState(orgId,runId,state,reason){const {error}=await client.rpc("os_set_run_state",{_org:orgId,_run:runId,_state:state,_reason:reason});if(error)fail(error);},
+    async assignRunExecutor(orgId,runId,ordinal,kind,agentId,reason){const {error}=await client.rpc("os_assign_run_executor",{_org:orgId,_run:runId,_ordinal:ordinal,_kind:kind,_agent:agentId,_reason:reason});if(error)fail(error);},
+    async recordSopReview(orgId,runId,v){const {error}=await client.rpc("os_record_sop_review",{_org:orgId,_run:runId,_ordinal:v.ordinal,_request:v.request_id,_outcome:v.outcome,_operations:v.operations,_result:v.result,_evidence:v.evidence_ref,_anomalies:v.anomalies,_corrections:v.corrections,_cost:v.cost_cents});if(error)fail(error);},
     async getProjectStudio(orgId,projectId){
       const {data,error}=await client.rpc("os_get_project_studio",{_org:orgId,_project:projectId});
       if(error)fail(error);return data as StudioData;
