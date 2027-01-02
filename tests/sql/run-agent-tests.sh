@@ -15,6 +15,17 @@ for f in drizzle/migrations/0022_os_daily_reports.sql drizzle/migrations/0022_os
 $P -f drizzle/migrations/0023_axium_project_profiles.sql >/dev/null 2>&1 || { $P -f drizzle/migrations/0023_axium_project_profiles.sql; exit 1; }
 $P -f drizzle/migrations/0021_os_playbook_runs.sql >/dev/null 2>&1 || { $P -f drizzle/migrations/0021_os_playbook_runs.sql; exit 1; }
 $P -f drizzle/migrations/0024_axium_project_operations.sql >/dev/null 2>&1 || { $P -f drizzle/migrations/0024_axium_project_operations.sql; exit 1; }
+# Actual tracked marketing migrations on the same disposable database.
+$P <<'SQL' >/dev/null || exit 1
+create schema storage;
+create table storage.objects(id uuid primary key default gen_random_uuid(),bucket_id text,name text);
+alter table storage.objects enable row level security;
+create function storage.foldername(name text) returns text[] language sql immutable as $$ select string_to_array(name,'/') $$;
+create function auth.jwt() returns jsonb language sql stable as $$ select coalesce(nullif(current_setting('request.jwt.claims',true),'')::jsonb,'{}'::jsonb) $$;
+SQL
+for f in drizzle/migrations/0000_migration.sql drizzle/migrations/0001_team_events_archive.sql drizzle/migrations/0002_create_contents.sql drizzle/migrations/0010_marketing_v1_1_campaigns.sql drizzle/migrations/0025_axium_project_tracking.sql; do
+  $P -f "$f" >/dev/null 2>&1 || { $P -f "$f"; exit 1; }
+done
 $P -f tests/sql/agents_setup.sql >/dev/null || exit 1
 pass=0; fail=0
 OWNER=00000000-0000-0000-0000-00000000000a; OTHER=00000000-0000-0000-0000-00000000000b
@@ -85,6 +96,43 @@ ok "cross-organization project operations refused" "$(api "$TOK" get_project_ope
 ok "cross-organization performance refused" "$(api "$TOK" record_project_activity '{"project_id":"30000000-0000-0000-0000-000000000002","kind":"analysis","title":"x","body":"x","evidence_ref":"fixture","reason":"Test fixture"}' "'bad-perf'")" "project_not_found"
 ok "revoked source cannot accept new results" "$(q "$(as_owner $OWNER) select public.os_save_project_source('$ORG','$PRJ','google_ads','fixture-account','Fixture ads','revoked','fixture:revoked','Revoke fixture');" | tail -1)" '"state": "revoked"'
 ok "revoked source rejected" "$(api "$TOK" record_project_activity "$METRIC" "'perf-2'")" "source_not_found"
+
+echo "Native project tracking"
+WS1=51000000-0000-0000-0000-000000000001
+WS2=51000000-0000-0000-0000-000000000002
+CAMP1=52000000-0000-0000-0000-000000000001
+CAMP2=52000000-0000-0000-0000-000000000002
+REQ1=53000000-0000-0000-0000-000000000001
+REQ2=53000000-0000-0000-0000-000000000002
+q "$(as_owner $OWNER) insert into public.workspaces(id,name,created_by) values ('$WS1','Fixture A','$OWNER'); insert into public.campaigns(id,workspace_id,name,created_by) values ('$CAMP1','$WS1','Fixture campaign A','$OWNER');" >/dev/null || exit 1
+q "$(as_owner $OTHER) insert into public.workspaces(id,name,created_by) values ('$WS2','Fixture B','$OTHER'); insert into public.campaigns(id,workspace_id,name,created_by) values ('$CAMP2','$WS2','Fixture campaign B','$OTHER');" >/dev/null || exit 1
+TSRC=$(q "$(as_owner $OWNER) select public.os_save_project_source('$ORG','$PRJ','axium_workspace','$WS1','Workspace A','verified','fixture:ownership','Fixture confirmation')->>'id';" | tail -1)
+BAD_SRC=$(q "$(as_owner $OWNER) select public.os_save_project_source('$ORG','$PRJ','axium_workspace','$WS2','Workspace B','verified','fixture:wrong account','Fixture rejection')->>'id';" | tail -1)
+ok "only owned workspace is selectable" "$(q "$(as_owner $OWNER) select public.os_list_project_tracking('$ORG','$PRJ');" | tail -1)" "Workspace A"
+ok "foreign workspace excluded" "$(q "$(as_owner $OWNER) select case when public.os_list_project_tracking('$ORG','$PRJ')::text like '%$WS2%' then 'FAIL' else 'PASS' end;" | tail -1)" "PASS"
+make_link(){ q "$(as_owner $OWNER) select public.os_create_project_tracking('$ORG','$PRJ','$1','$2','$3','Fixture link','$4','google','cpc','fixture','v1');" | tail -1; }
+ok "foreign campaign rejected" "$(make_link "$TSRC" "$CAMP2" "$REQ2" "https://example.com/landing")" "campaign_not_found"
+ok "foreign workspace rejected despite declared confirmation" "$(make_link "$BAD_SRC" "$CAMP2" "$REQ2" "https://example.com/landing")" "forbidden"
+ok "unsafe protocol refused in native database creation" "$(make_link "$TSRC" "$CAMP1" "$REQ2" "javascript:alert(1)")" "invalid_destination"
+LINK=$(make_link "$TSRC" "$CAMP1" "$REQ1" "https://example.com/landing")
+LINK_ID=$(q "select link_id from public.os_project_tracking_links where request_id='$REQ1'")
+CODE=$(q "select code from public.links where id='$LINK_ID'")
+ok "native link is created with tracking code" "$LINK" '"code":'
+ok "native link creation is idempotent" "$(make_link "$TSRC" "$CAMP1" "$REQ1" "https://example.com/landing")" "$LINK_ID"
+ok "retry leaves exactly one binding" "$(q "select count(*) from public.os_project_tracking_links where request_id='$REQ1'")" "1"
+ok "other owner cannot read project tracking" "$(q "$(as_owner $OTHER) select public.os_list_project_tracking('$ORG','$PRJ');")" "forbidden"
+ok "other owner cannot access underlying link" "$(q "$(as_owner $OTHER) select count(*) from public.links where id='$LINK_ID';" | tail -1)" "0"
+ok "workspace binding cannot be changed in legacy table" "$(q "$(as_owner $OWNER) update public.links set workspace_id='$WS2' where id='$LINK_ID';")" "row-level security"
+q "set role service_role; insert into public.clicks(link_id,workspace_id) values ('$LINK_ID','$WS1'); insert into public.events(workspace_id,link_id,name) values ('$WS1','$LINK_ID','lead_created');" >/dev/null || exit 1
+ok "native readback sees recorded click" "$(q "$(as_owner $OWNER) select public.os_list_project_tracking('$ORG','$PRJ');" | tail -1)" '"clicks": 1'
+ok "native readback sees declared lead event" "$(q "$(as_owner $OWNER) select public.os_list_project_tracking('$ORG','$PRJ');" | tail -1)" '"lead_events": 1'
+ok "other owner cannot modify tracked link" "$(q "$(as_owner $OTHER) select public.os_update_project_tracking('$ORG','$PRJ','$LINK_ID','changed','https://example.com/other','google','cpc','fixture',null,'Fixture reason');")" "forbidden"
+ok "owner updates destination and UTM" "$(q "$(as_owner $OWNER) select public.os_update_project_tracking('$ORG','$PRJ','$LINK_ID','Updated','https://example.com/other','meta','paid_social','updated',null,'Fixture update');" | tail -1)" "https://example.com/other"
+ok "stable code preserves printed QR" "$(q "select code from public.links where id='$LINK_ID'")" "$CODE"
+ok "historical click preserved" "$(q "select count(*) from public.clicks where link_id='$LINK_ID'")" "1"
+ok "linked tracking history cannot be deleted by legacy UI" "$(q "$(as_owner $OWNER) delete from public.links where id='$LINK_ID';")" "foreign key constraint"
+ok "source revocation prevents new native links" "$(q "$(as_owner $OWNER) select public.os_save_project_source('$ORG','$PRJ','axium_workspace','$WS1','Workspace A','revoked','fixture:revoked','Fixture revocation');" | tail -1)" '"state": "revoked"'
+ok "revoked source cannot create tracking" "$(make_link "$TSRC" "$CAMP1" "$REQ2" "https://example.com/new")" "source_unverified"
 
 echo "Missions"
 ok "list missions (open only by default)" "$(api "$TOK" list_missions '{}')" "Finaliser livrable BKS"
