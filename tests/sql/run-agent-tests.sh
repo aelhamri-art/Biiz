@@ -303,6 +303,31 @@ ok "member still updates own mission" "$(q "select set_config('request.jwt.claim
 ok "no identity still refused (authentication required)" "$(q "set role authenticated; select public.os_replan_task('$ORG','40000000-0000-0000-0000-0000000000aa','t','x','P2',null,'$OWNER','sans identité');")" "forbidden"
 ok "raw SQL without identity still refused" "$(q "update os_tasks set status='doing' where id='40000000-0000-0000-0000-0000000000aa';")" "authentication required"
 
+echo "Migration 0015 history reconciliation"
+# Disposable fixture models manually installed 0015 with a ledger stopping at 0014.
+q "create table storage.buckets(id text primary key,name text not null,public boolean not null,file_size_limit bigint,allowed_mime_types text[]); create schema drizzle; create table drizzle.__drizzle_migrations(id serial primary key,hash text not null,created_at bigint);" >/dev/null || exit 1
+$P -f drizzle/migrations/0015_os_procedure_pdfs.sql >/dev/null || exit 1
+BASELINE=$(python3 - <<'PY'
+import hashlib,json,pathlib
+root=pathlib.Path("drizzle/migrations")
+entries=json.loads((root/"meta/_journal.json").read_text())["entries"]
+print(json.dumps([{"created_at":e["when"],"hash":hashlib.sha256((root/(e["tag"]+".sql")).read_bytes()).hexdigest()} for e in entries if e["idx"]<15],separators=(",",":")))
+PY
+)
+q "insert into drizzle.__drizzle_migrations(hash,created_at) select hash,created_at from jsonb_to_recordset('$BASELINE'::jsonb) as x(created_at bigint,hash text);" >/dev/null || exit 1
+reconcile(){ PGDATABASE="$DB" PGUSER=postgres bash scripts/axium-reconcile-0015.sh "$@" 2>&1; }
+ok "drift preflight proves exact installed migration" "$(reconcile --check)" "READY_0015_EXACT_EFFECTS"
+ok "dry run never changes ledger" "$(q "select count(*) from drizzle.__drizzle_migrations")" "15"
+ok "apply requires backup reference and explicit acknowledgement" "$(AXIUM_RECONCILE_ACK= AXIUM_BACKUP_REF= reconcile --apply)" "Refused"
+ok "explicit fixture-only apply records missing migration" "$(AXIUM_RECONCILE_ACK=0015 AXIUM_BACKUP_REF=disposable-ci-fixture reconcile --apply)" "READY_0015_EXACT_EFFECTS"
+ok "history contains exactly one new row" "$(q "select count(*) from drizzle.__drizzle_migrations")" "16"
+ok "reconciliation is idempotent" "$(AXIUM_RECONCILE_ACK=0015 AXIUM_BACKUP_REF=disposable-ci-fixture reconcile --apply)" "ALREADY_RECORDED"
+ok "repeat leaves exactly 16 entries" "$(q "select count(*) from drizzle.__drizzle_migrations")" "16"
+q "alter policy os_procedure_pdf_read on storage.objects using (true);" >/dev/null || exit 1
+ok "policy drift prevents reconciliation" "$(reconcile --check)" "procedure SELECT policy differs"
+q "drop policy os_procedure_pdf_read on storage.objects; drop policy os_procedure_pdf_insert on storage.objects;" >/dev/null || exit 1
+$P -f drizzle/migrations/0015_os_procedure_pdfs.sql >/dev/null || exit 1
+
 echo "Restore procedure"
 $P -f drizzle/rollback/0019_0020_agents_down.sql >/dev/null 2>&1 || { echo "  FAIL rollback did not apply"; fail=$((fail+1)); }
 ok "is_owner restored byte for byte (production md5)" "$(q "select md5(pg_get_functiondef('os_private.is_owner(uuid)'::regprocedure))")" "b33ec661c654eda92d6e5ace77c507a8"
