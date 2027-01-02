@@ -171,6 +171,11 @@ ok "exact commission calculated at contract rate" "$(finance "$FREQ4" commission
 ok "same commission period and evidence cannot be duplicated" "$(finance "$FREQ5" commission "$COMM_JSON")" "unique constraint"
 ok "commission does not automatically create a receivable" "$(q "select count(*) from public.os_contract_receivables where contract_id='$CONTRACT'")" "1"
 ok "native finance readback uses existing receipt amount" "$(q "$(as_owner $OWNER) select public.os_list_project_finance('$ORG','$PRJ');" | tail -1)" '"received_cents": 25000'
+ok "agent reads structured signed contract" "$(api "$TOK" get_project_finance '{"id":"'$PRJ'"}')" "FIX-CONTRACT"
+ok "agent reads exact calculated commission" "$(api "$TOK" get_project_finance '{"id":"'$PRJ'"}')" '"amount_cents": 50000'
+ok "agent cannot read other organization finance" "$(api "$TOK" get_project_finance '{"id":"30000000-0000-0000-0000-000000000002"}')" "project_not_found"
+ok "agent finance response excludes unrelated company list" "$( [[ "$(api "$TOK" get_project_finance '{"id":"'$PRJ'"}')" == *'"companies"'* ]] && echo leak || echo clean)" "clean"
+ok "agent cannot invoke financial mutation as an API action" "$(api "$TOK" record_project_finance '{}')" "unknown_action"
 ok "finance operation is audit attributed to owner" "$(q "select actor_id from public.os_plan_changes where entity='finance_commission'")" "$OWNER"
 
 echo "Missions"
